@@ -480,3 +480,6 @@ button.button, a.button {
 }
 .auth-submit { display:flex; width:100%; }
 
+
+/* Every link underline is the brand purple (also on hover). */
+a, a:hover, a:focus-visible { text-decoration-color: #bb69fb; }
