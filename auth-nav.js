@@ -41,6 +41,7 @@
   const fallback = account.querySelector('.account-nav-avatar span');
   const signOutButton = account.querySelector('.account-nav-signout');
   let renderVersion = 0;
+  const cacheKey = 'shesay-account-nav';
 
   function closeDropdown() {
     dropdown.hidden = true;
@@ -63,6 +64,7 @@
   });
 
   function showGuest() {
+    try { localStorage.removeItem(cacheKey); } catch (_) {}
     closeDropdown();
     account.hidden = true;
     if (guestLink) guestLink.hidden = false;
@@ -91,30 +93,36 @@
 
       const nickname = profile?.nickname || user.user_metadata?.nickname || user.email?.split('@')[0] || 'SheSay user';
       const avatarUrl = profile?.avatar_url || user.user_metadata?.avatar_url || '';
-      nameEl.textContent = nickname;
-      fallback.textContent = Array.from(nickname.trim())[0]?.toUpperCase() || '?';
-      fallback.hidden = false;
-      image.hidden = true;
-      image.removeAttribute('src');
-      if (typeof avatarUrl === 'string' && /^https:\/\//i.test(avatarUrl)) {
-        image.onload = () => { image.hidden = false; fallback.hidden = true; };
-        image.onerror = () => { image.hidden = true; fallback.hidden = false; };
-        image.src = avatarUrl;
-      }
-
-      closeDropdown();
-      if (guestLink) guestLink.hidden = true;
-      account.hidden = false;
-      footerJoinLinks.forEach(link => {
-        link.href = 'wallet.html';
-        link.textContent = 'Home';
-      });
+      try { localStorage.setItem(cacheKey, JSON.stringify({ id: user.id, nickname, avatarUrl })); } catch (_) {}
+      showAccount(nickname, avatarUrl);
     } catch (error) {
       if (version === renderVersion) {
         console.warn('Could not load SheSay account menu:', error);
         showGuest();
       }
     }
+  }
+
+  // Draws the signed-in menu (also used at once from the cached account).
+  function showAccount(nickname, avatarUrl) {
+    nameEl.textContent = nickname;
+    fallback.textContent = Array.from(nickname.trim())[0]?.toUpperCase() || '?';
+    fallback.hidden = false;
+    image.hidden = true;
+    image.removeAttribute('src');
+    if (typeof avatarUrl === 'string' && /^https:\/\//i.test(avatarUrl)) {
+      image.onload = () => { image.hidden = false; fallback.hidden = true; };
+      image.onerror = () => { image.hidden = true; fallback.hidden = false; };
+      image.src = avatarUrl;
+    }
+
+    closeDropdown();
+    if (guestLink) guestLink.hidden = true;
+    account.hidden = false;
+    footerJoinLinks.forEach(link => {
+      link.href = 'wallet.html';
+      link.textContent = 'Home';
+    });
   }
 
   signOutButton.addEventListener('click', async () => {
@@ -131,5 +139,18 @@
 
   // Run after auth events, outside the callback to avoid blocking Supabase auth.
   client.auth.onAuthStateChange(() => setTimeout(refreshAccount, 0));
+  // Show the account at once from the session stored on this device (and
+  // the name/avatar seen last time); the server check below confirms it.
+  client.auth.getSession().then(({ data: { session } }) => {
+    const user = session?.user;
+    if (!user || user.is_anonymous || !account.hidden) return;
+    let cached = null;
+    try { cached = JSON.parse(localStorage.getItem(cacheKey) || 'null'); } catch (_) {}
+    if (cached?.id !== user.id) cached = null;
+    showAccount(
+      cached?.nickname || user.user_metadata?.nickname || user.email?.split('@')[0] || 'SheSay user',
+      cached?.avatarUrl || user.user_metadata?.avatar_url || '',
+    );
+  }).catch(() => {});
   refreshAccount();
 })();
