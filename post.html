@@ -7,6 +7,8 @@
   <meta name="theme-color" content="#111111">
   <title>SheSay post</title>
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="https://cdn.jsdelivr.net/npm/marked@12.0.2/marked.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/dompurify@3.1.6/dist/purify.min.js"></script>
   <link rel="stylesheet" href="site.css">
   <link rel="stylesheet" href="share.css">
 </head>
@@ -14,7 +16,7 @@
   <main class="share-shell">
     <a class="share-skip" href="#share-content">Skip to content</a>
     <header class="share-header">
-      <a class="share-brand" href="app.html"><img src="app-icon.png" alt="" width="40" height="40"><span>SheSay<small>Stories. Connections. Community.</small></span></a>
+      <a class="share-brand" href="app.html"><img src="app-icon.png" alt="" width="40" height="40"><span>SheSay<small>Stories Connections Community</small></span></a>
       <a class="share-explore" href="app.html">Discover SheSay <span aria-hidden="true">↗</span></a>
     </header>
     <div id="share-content" tabindex="-1"></div>
@@ -22,7 +24,7 @@
       <span class="share-account-label">Your stories, all in one place.</span>
       <nav class="home-auth" aria-label="Account"><a id="login-link">Log in</a><a id="register-link" class="home-register">Register</a></nav>
     </header>
-    <article id="post" class="paper shared-post"><p class="eyebrow">SHARED STORY</p><div class="share-loading" role="status">Loading story…</div></article>
+    <article id="post" class="shared-post"><p class="eyebrow">SHARED STORY</p><div class="share-loading" role="status">Loading story…</div></article>
     <div id="notice" class="notice" aria-live="polite"></div>
     <aside class="share-discover" aria-label="Discover SheSay"><img src="app-icon.png" alt="" width="44" height="44"><div><strong>A little closer to your community.</strong><p>Discover more stories and conversations on SheSay.</p></div><a href="app.html">Explore the app <span aria-hidden="true">↗</span></a></aside>
     <footer class="share-footer"><span>Shared on SheSay</span><nav aria-label="Footer"><a href="help-feedback.html">Help</a><a href="privacy-policy.html">Privacy</a><a href="terms-of-service.html">Terms</a></nav></footer>
@@ -39,27 +41,58 @@
     let shared = null;
     const escapeHtml = value => { const node = document.createElement('div'); node.textContent = value ?? ''; return node.innerHTML; };
     const money = value => Number(value || 0).toFixed(2);
-    // Post bodies embed images as `![](https://…)`; render those as images and
-    // keep everything else as escaped text.
+    // Post bodies are Markdown (bold, headings, links, images), as in the app:
+    // each empty line stays visible, and the HTML is sanitized. Cloud Service
+    // files inserted in a post are links to their share page.
     const bodyHtml = value => {
-      const text = String(value ?? '');
-      const pattern = /!\[[^\]]*\]\(([^)\s]+)\)/g;
-      let html = '';
-      let last = 0;
-      for (const match of text.matchAll(pattern)) {
-        html += escapeHtml(text.slice(last, match.index));
-        let src = '';
-        try { const url = new URL(match[1]); if (url.protocol === 'https:') src = url.href; } catch (_) {}
-        html += src ? `<img class="body-image" src="${escapeHtml(src)}" alt="" loading="lazy">` : escapeHtml(match[0]);
-        last = match.index + match[0].length;
+      // A run of empty lines keeps one real empty line (lists, quotes and
+      // headings end there); each further one is a visible empty line. A plain
+      // line right under a list item starts a new paragraph (same as the app).
+      const lines = String(value ?? '').replace(/<!--[\s\S]*?-->/g, '').split('\n');
+      const listItem = /^\s{0,3}([-*+]|\d{1,9}[.)])\s/;
+      const out = [];
+      let fence = false, blanks = 0, afterList = false;
+      for (const line of lines) {
+        const isFence = /^\s{0,3}(```|~~~)/.test(line);
+        if (!fence && line.trim() === '') { blanks++; continue; }
+        if (blanks > 0) {
+          if (out.length) {
+            out.push('');
+            if (blanks > 1) { for (let n = 1; n < blanks; n++) out.push('\u00a0'); out.push(''); }
+          }
+          blanks = 0; afterList = false;
+        }
+        if (!fence) {
+          if (afterList && !listItem.test(line) && !/^\s/.test(line)) out.push('');
+          afterList = listItem.test(line) || (afterList && /^\s/.test(line));
+        }
+        if (isFence) fence = !fence;
+        out.push(line);
       }
-      return html + escapeHtml(text.slice(last));
+      const kept = out.join('\n');
+      const html = window.marked
+        ? marked.parse(kept, { breaks: true, gfm: true })
+        : escapeHtml(kept).replace(/\n/g, '<br>');
+      const clean = window.DOMPurify
+        ? DOMPurify.sanitize(html, { ALLOWED_URI_REGEXP: /^(?:https:|#)/i })
+        : escapeHtml(kept);
+      const box = document.createElement('div');
+      box.innerHTML = clean;
+      box.querySelectorAll('img').forEach(img => { img.className = 'body-image'; img.loading = 'lazy'; img.alt = ''; });
+      box.querySelectorAll('a[href]').forEach(a => { a.rel = 'noopener'; });
+      // Cloud Service links look as in the app (🔗 name, bold purple) and open
+      // that file's share page.
+      box.querySelectorAll('a[href^="https://shesayllc.com/file.html?s="]').forEach(a => {
+        a.className = 'cloud-link';
+        a.textContent = `🔗 ${a.textContent.replace(/^(📁|📎|🔗)\s*/u, '')}`;
+      });
+      return box.innerHTML;
     };
     const nextUrl = () => `auth.html?next=${encodeURIComponent(location.pathname + location.search)}#login`;
     function showNotice(message = '', kind = '') { notice.textContent = message; notice.className = `notice ${kind}`; }
-    function gateHtml(scope, price, groupCode, contentId) {
-      const label = scope === 'publication' ? 'Subscribe to publication' : scope === 'group' ? `Subscribe to group ${escapeHtml(groupCode || '')}` : scope === 'update' ? 'Subscribe to update' : 'Subscribe to post';
-      return `<div class="gate"><strong>${label}</strong><span>Price: $${money(price)}</span><div class="post-actions"><button class="button" type="button" data-purchase data-scope="${escapeHtml(scope)}" data-content-id="${escapeHtml(contentId)}" data-group-code="${escapeHtml(groupCode || '')}">${label} · $${money(price)}</button></div></div>`;
+    // Paid content is never sent to the website: it is read in the app.
+    function gateHtml() {
+      return '<div class="gate"><strong>Paid content</strong><span>Paid content can only be read in the SheSay app.</span></div>';
     }
     function bindPurchaseButtons() {
       document.querySelectorAll('[data-purchase]').forEach(button => button.onclick = async () => {

@@ -1,5 +1,5 @@
 // Browsers cannot query installation. Cancel the fallback when the app takes
-// focus, otherwise send the visitor to the homepage with its download button.
+// focus, otherwise send the visitor to the app download page.
 document.addEventListener('click', event => {
   const link = event.target.closest('a[href^="shesay://"]');
   if (!link) return;
@@ -15,7 +15,7 @@ document.addEventListener('click', event => {
   window.addEventListener('pagehide', cleanup, { once: true });
   timer = setTimeout(() => {
     cleanup();
-    if (!document.hidden) location.assign('index.html');
+    if (!document.hidden) location.assign('app.html#downloads');
   }, 1800);
   // Keep navigation in the user's click gesture; blocked schemes still leave
   // the already-armed homepage fallback active.

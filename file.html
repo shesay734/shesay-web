@@ -49,7 +49,7 @@
   <main class="share-shell">
     <a class="share-skip" href="#share-content">Skip to content</a>
     <header class="share-header">
-      <a class="share-brand" href="app.html"><img src="app-icon.png" alt="" width="40" height="40"><span>SheSay<small>Stories. Connections. Community.</small></span></a>
+      <a class="share-brand" href="app.html"><img src="app-icon.png" alt="" width="40" height="40"><span>SheSay<small>Stories Connections Community</small></span></a>
       <a class="share-explore" href="app.html">Discover SheSay <span aria-hidden="true">↗</span></a>
     </header>
     <div id="share-content" tabindex="-1"></div>
@@ -122,6 +122,7 @@
     function icon(file) {
       const box = document.createElement('span'); box.className = 'icon';
       if (file === 'folder') { box.textContent = '📁'; box.style.fontSize = '20px'; return box; }
+      if (file.expired && !safeUrl(file.url)) { box.textContent = '⌛'; box.style.fontSize = '18px'; return box; }
       if (isImage(file) && safeUrl(file.url)) { const img = document.createElement('img'); img.src = file.url; img.alt = ''; img.loading = 'lazy'; box.appendChild(img); return box; }
       box.textContent = (ext(nameOf(file)) || 'file').slice(0, 4).toUpperCase();
       return box;
@@ -166,6 +167,9 @@
       const dl = safeUrl(file.download_url); $('download').href = dl || '#';
       const box = $('preview'); box.replaceChildren();
       const url = safeUrl(file.url);
+      // Past the owner's "Valid until" day: nothing to view or download.
+      $('download').classList.toggle('hidden', !url);
+      if (!url && file.expired) { box.appendChild(note(isImage(file) ? 'This image has expired.' : 'This file has expired.')); return; }
       if (!url) { box.appendChild(note('This file is unavailable')); return; }
       if (isImage(file)) { const img = document.createElement('img'); img.src = url; img.alt = nameOf(file); box.appendChild(img); return; }
       const kind = kindOf(nameOf(file));

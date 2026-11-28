@@ -7,7 +7,7 @@
   <meta name="theme-color" content="#111111">
   <title>Log in or sign up · SheSay</title>
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-  <link rel="stylesheet" href="site.css?v=icon-palette-1">
+  <link rel="stylesheet" href="site.css?v=2026-11-28">
 </head>
 <body>
   <main class="auth-stage">
@@ -56,7 +56,7 @@
 
         <label class="consent-row" for="consent">
           <input id="consent" type="checkbox">
-          <span>I have read and agree to: <a href="terms-of-service.html" target="_blank" rel="noopener">Terms of Service</a> · <a href="privacy-policy.html" target="_blank" rel="noopener">Privacy Policy</a> · <a href="cookie-policy.html" target="_blank" rel="noopener">Cookie Policy</a> · <a href="dmca-notice.html" target="_blank" rel="noopener">DMCA Notice</a></span>
+          <span><span>I have read and agree to</span><span class="consent-gap"> </span><a href="terms-of-service.html" target="_blank" rel="noopener">Terms of Service</a><span class="consent-sep">, </span><a href="privacy-policy.html" target="_blank" rel="noopener">Privacy Policy</a><span class="consent-sep">, </span><a href="cookie-policy.html" target="_blank" rel="noopener">Cookie Policy</a><span class="consent-sep">, </span><a href="dmca-notice.html" target="_blank" rel="noopener">DMCA Notice</a><span>, and</span><span class="consent-gap"> </span><a href="author-terms.html" target="_blank" rel="noopener">Author Terms of Service</a></span>
         </label>
 
         <button id="submit" class="button auth-submit" type="submit">Log in and open wallet</button>
@@ -142,10 +142,14 @@
     function humanVerified() {
       return Boolean(captchaToken) || (mode !== 'login' && Boolean(SheSay.humanPass()));
     }
+    // The widget is NOT reset here: a successful sign-in leaves the page, and
+    // resetting at once showed a second check right after the first passed.
+    // A failed attempt resets it (the token is single-use).
     function takeCaptchaToken() {
       if (!captchaToken) throw new Error('Complete the human verification first.');
       const token = captchaToken;
-      resetCaptcha();
+      captchaToken = '';
+      tokenSpent = true;
       return token;
     }
     // Send code and password login stay disabled until the check has passed.
@@ -157,7 +161,9 @@
       const showBadge = !captchaToken && mode !== 'login' && Boolean(SheSay.humanPass());
       $('captchaVerified').classList.toggle('hidden', !showBadge);
       $('captcha').classList.toggle('hidden', showBadge);
-      if (!showBadge && tokenSpent) resetCaptcha();
+      // Code requests: a spent token without a human pass needs a new check.
+      // Password sign-in resets only after a failed attempt (see submit).
+      if (!showBadge && tokenSpent && mode !== 'login') resetCaptcha();
       $('sendCode').disabled = !verified || waiting;
       $('sendCode').textContent = waiting ? `Resend in ${resendIn}s` : 'Send code';
       $('submit').disabled = mode === 'login' && !verified;
@@ -239,7 +245,8 @@
     }
     // The terms and policies accepted on this page, recorded against the
     // versions published on this website (the same records as the app).
-    const loginDocuments = ['user_agreement', 'privacy_policy', 'cookie_policy', 'dmca_notice'];
+    // Same set as the app's login page (LegalTermsService.loginKeys).
+    const loginDocuments = ['user_agreement', 'privacy_policy', 'cookie_policy', 'dmca_notice', 'author_terms'];
     async function recordConsent() {
       try {
         // Make sure the server holds the versions the website shows now.
@@ -348,6 +355,7 @@
           await verifyRegistration();
         }
       } catch (error) {
+        if (tokenSpent) resetCaptcha();
         showNotice(error.message || 'Something went wrong. Please complete the verification again and retry.', 'error');
       }
       finally {
@@ -376,11 +384,26 @@
         if (error) throw error;
         await finish();
       } catch (error) {
+        if (tokenSpent) resetCaptcha();
         showNotice(error.message || 'Could not create the new account. Please complete the verification again and retry.', 'error');
       }
       finally { button.disabled = false; }
     };
+    // Same punctuation as the app's login page: Chinese lists the documents
+    // with 、 and no spaces (the translation engine leaves punctuation alone).
+    function fitConsentPunctuation() {
+      const zh = document.documentElement.lang.startsWith('zh');
+      document.querySelectorAll('.consent-sep').forEach(s => { s.textContent = zh ? '、' : ', '; });
+      document.querySelectorAll('.consent-gap').forEach(s => { s.textContent = zh ? '' : ' '; });
+    }
+    fitConsentPunctuation();
+    new MutationObserver(fitConsentPunctuation)
+      .observe(document.documentElement, { attributes: true, attributeFilter: ['lang'] });
     render();
+    // Already signed in (e.g. by the app's in-app browser): go on at once.
+    sb.auth.getSession().then(({ data }) => {
+      if (data.session && !data.session.user?.is_anonymous) location.replace(returnTo);
+    });
   </script>
   <script src="https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit&onload=renderCaptcha" async defer onerror="onTurnstileLoadError()"></script>
 </body>

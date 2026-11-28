@@ -100,6 +100,9 @@ window.SheSay = (() => {
     const { tokenHash } = await fusion('webSession', {}, accessToken);
     const { error } = await client.auth.verifyOtp({ token_hash: tokenHash, type: 'magiclink' });
     if (error) throw error;
+    // The page was drawn signed out: show it signed in. The next load finds
+    // the same account and stops above, so this happens once.
+    location.reload();
   }
   window.SheSayAppSignIn = (userId, accessToken) => {
     appSignIn ??= signInFromApp(userId, accessToken)
