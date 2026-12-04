@@ -97,6 +97,17 @@
 
     let share = null, path = [];
 
+    // Signed in on this website, the owner also sees the files only they may
+    // see. Everyone else loads the page without the sign-in library.
+    async function signedInHeaders() {
+      try {
+        if (!localStorage.getItem('sb-api-auth-token')) return {};
+        await loadScript('vendor/supabase-js-2.120.0.js');
+        const { data } = await supabase.createClient(SheSay.url, SheSay.key).auth.getSession();
+        return data.session ? { Authorization: 'Bearer ' + data.session.access_token } : {};
+      } catch (_) { return {}; }
+    }
+
     // Downloads with the purple bar at the top following the progress.
     async function fetchBytes(url) {
       const bar = $('progress');
@@ -218,7 +229,7 @@
 
     if (!/^[A-Za-z0-9_-]+$/.test(token)) { status.textContent = 'Invalid file link'; }
     else {
-      fetch(api + encodeURIComponent(token))
+      signedInHeaders().then(headers => fetch(api + encodeURIComponent(token), { headers }))
         .then(r => { if (!r.ok) throw new Error(); return r.json(); })
         .then(data => {
           share = data;

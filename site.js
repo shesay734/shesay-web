@@ -111,7 +111,7 @@ window.SheSay = (() => {
     return appSignIn;
   };
 
-  return { client, fusion, sendCode, humanPass };
+  return { url, key, client, fusion, sendCode, humanPass };
 })();
 
 // Shared language picker for the public web experience. Content authored by
