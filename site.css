@@ -412,6 +412,7 @@ label { font-size:13px; font-weight:500; color:var(--muted); }
   --violet: #a24af9; --violet-deep: #8a2fe6; --violet-light: #cd82fb; --violet-soft: #f6eefe;
   --plum: #211a28; --ink: var(--plum); --app-purple: var(--violet);
   --icon-gradient: radial-gradient(circle at 38% 34%, #cd82fb 0%, #b766fa 45%, #a04af7 100%);
+  --button-gradient: radial-gradient(circle at 50% 50%, #cd82fb 0%, #b766fa 45%, #a04af7 100%);
 }
 body, h1, h2, h3, .hero h1 { color:var(--plum); }
 a, a:hover { color:var(--violet-deep); }
@@ -423,10 +424,10 @@ a, a:hover { color:var(--violet-deep); }
 .eyebrow, .brand, .corporate-kicker, .corporate-section-label, .app-eyebrow { color:var(--violet-deep); }
 
 .button, .download-btn, .corporate-button, .corporate-nav-cta {
-  border:0; background:var(--icon-gradient); color:#fff;
+  border:0; background:var(--button-gradient); color:#fff;
 }
 .button:hover, .download-btn:hover, .corporate-button:hover, .corporate-nav-cta:hover {
-  background:var(--icon-gradient); filter:brightness(1.06); color:#fff;
+  background:var(--button-gradient); filter:brightness(1.06); color:#fff;
 }
 .button.ghost, .auth-btn, .corporate-button-light { border:1px solid var(--violet); background:#fff; color:var(--violet-deep); }
 .button.ghost:hover, .auth-btn:hover, .corporate-button-light:hover { background:var(--violet-soft); color:var(--violet-deep); }
@@ -436,7 +437,7 @@ input:not([type=checkbox]):not([type=radio]):focus, textarea:focus, select:focus
 .tabs button.active { border-bottom-color:var(--violet); color:var(--plum); }
 .auth-method-switch .button.ghost { border:0; background:#f1edf4; color:var(--plum); }
 .auth-method-switch .button.ghost:hover { background:var(--violet-soft); }
-.auth-method-switch .button.ghost.active { background:var(--icon-gradient); color:#fff; }
+.auth-method-switch .button.ghost.active { background:var(--button-gradient); color:#fff; }
 
 /* Hero and call-to-action pick up the icon's gradient. */
 .company-blob { background:var(--icon-gradient); opacity:.95; }
