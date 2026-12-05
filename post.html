@@ -90,9 +90,10 @@
     };
     const nextUrl = () => `auth.html?next=${encodeURIComponent(location.pathname + location.search)}#login`;
     function showNotice(message = '', kind = '') { notice.textContent = message; notice.className = `notice ${kind}`; }
-    // Paid content is never sent to the website: it is read in the app.
+    // Paid content is never sent to the website: only its free preview (the
+    // same first characters the app shows) comes, the rest is read in the app.
     function gateHtml() {
-      return '<div class="gate"><strong>Paid content</strong><span>Paid content can only be read in the SheSay app.</span></div>';
+      return '<div class="gate"><strong>Paid content</strong><span>Subscription content cannot be viewed on the web right now.</span></div>';
     }
     function bindPurchaseButtons() {
       document.querySelectorAll('[data-purchase]').forEach(button => button.onclick = async () => {
@@ -126,6 +127,7 @@
       document.title = `${row.title || 'Post'} · SheSay`;
       let html = `<p class="eyebrow">SHARED STORY</p><div class="meta share-author">${escapeHtml(row.author_name || 'SheSay user')}</div>${row.title ? `<h1>${escapeHtml(row.title)}</h1>` : ''}`;
       if (row.locked) {
+        if (row.content) html += `<div class="body">${bodyHtml(row.content)}</div>`;
         html += gateHtml(row.scope, row.price, row.group_code, row.id);
       } else {
         html += `<div class="body">${bodyHtml(row.content)}</div>`;

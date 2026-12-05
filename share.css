@@ -5,7 +5,7 @@
   --line: #eaeaea;
   --app-purple: #111111;
   min-height: 100vh;
-  background: radial-gradient(ellipse at 15% 0, #eeeeee 0, transparent 48%), #f9f9f9;
+  background: #fff;
   color: var(--ink);
   -webkit-font-smoothing: antialiased;
 }
@@ -29,7 +29,7 @@
 .share-page .shared-post .body h1, .share-page .shared-post .body h2, .share-page .shared-post .body h3 { margin: 18px 0 10px; font-size: 18px; line-height: 1.5; letter-spacing: 0; }
 .share-page .shared-post .body a { color: #bb69fb; text-decoration: underline; overflow-wrap: anywhere; }
 .share-page .shared-post .body a.cloud-link { font-weight: 700; text-decoration: none; }
-.share-page .shared-post .body blockquote { margin: 12px 0; padding-left: 12px; border-left: 3px solid #eaeaea; color: var(--muted); }
+.share-page .shared-post .body blockquote { margin: 12px 0; padding-left: 12px; border-left: 3px solid #f0f2f5; color: var(--muted); }
 .share-page .eyebrow { margin: 0 0 24px; color: #111111; font-size: 10px; font-weight: 750; letter-spacing: .18em; }
 .share-page h1 { margin: 14px 0 0; color: var(--ink); font-size: clamp(28px, 4.5vw, 42px); line-height: 1.25; letter-spacing: -.035em; overflow-wrap: anywhere; }
 .share-page .meta { color: var(--muted); font-size: 13px; line-height: 1.6; overflow-wrap: anywhere; }
