@@ -27,7 +27,7 @@
 
         <div id="nicknameField" class="hidden">
           <label for="nickname">Nickname</label>
-          <input id="nickname" type="text" autocomplete="nickname" minlength="2" maxlength="10" placeholder="2–10 characters">
+          <input id="nickname" type="text" autocomplete="nickname" minlength="2" maxlength="30" placeholder="2–30 characters">
         </div>
 
         <div id="loginMethod" class="auth-method-switch" role="group" aria-label="Login method">
@@ -110,7 +110,7 @@
     function registrationValuesValid() {
       const nickname = $('nickname').value.trim();
       const password = $('password').value;
-      if (nickname.length < 2 || nickname.length > 10) throw new Error('Nickname must be 2–10 characters.');
+      if (nickname.length < 2 || nickname.length > 30) throw new Error('Nickname must be 2–30 characters.');
       if (password.length < 6 || password.length > 16 || /\s/.test(password)) throw new Error('Password must be 6–16 characters with no spaces.');
     }
     // Cloudflare's own widget is shown as soon as Turnstile loads. It never

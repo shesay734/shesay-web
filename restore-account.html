@@ -12,9 +12,10 @@
   .restore-rows{width:100%;border-collapse:collapse;margin:8px 0 24px;font-size:15px}
   .restore-rows td{padding:8px 0}
   .restore-rows td:last-child{text-align:right;color:#555}
-  .restore-actions{text-align:right}
-  .restore-actions button{height:35px;padding:0 18px;border:0;border-radius:18px;background:#111;color:#fff;font-size:13px;cursor:pointer;display:inline-flex;align-items:center;justify-content:center}
+  .restore-actions{display:block}
+  .restore-actions button{width:100%;height:35px;padding:0 18px;border:0;border-radius:18px;background:#111;color:#fff;font-size:13px;cursor:pointer;display:inline-flex;align-items:center;justify-content:center}
   .restore-actions button:disabled{background:#ccc;cursor:default}
+  .restore-actions button[hidden]{display:none}
   #status{margin-top:16px;color:#555}
 </style>
 </head>
@@ -24,7 +25,7 @@
     <tr><td>Account nickname</td><td id="nickname"></td></tr>
     <tr><td>Registration date</td><td id="registered"></td></tr>
     <tr><td>Deletion requested</td><td id="requested"></td></tr>
-    <tr><td>IP address at request</td><td id="ip"></td></tr>
+    <tr><td>Region at request</td><td id="region"></td></tr>
   </table>
   <div class="restore-actions"><button id="restore" type="button" hidden>Recover Account</button></div>
   <p id="status" role="status" aria-live="polite">Loading…</p>
@@ -53,7 +54,7 @@
     document.getElementById('nickname').textContent = info.nickname || '';
     document.getElementById('registered').textContent = day(info.registered_at);
     document.getElementById('requested').textContent = day(info.requested_at);
-    document.getElementById('ip').textContent = info.request_ip || '';
+    document.getElementById('region').textContent = info.request_location || '';
     document.getElementById('rows').hidden = false;
     if (info.status === 'pending') {
       status.textContent = '';
