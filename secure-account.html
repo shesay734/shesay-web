@@ -1,0 +1,90 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<link rel="icon" type="image/png" href="app-icon.png">
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="robots" content="noindex">
+<meta name="referrer" content="no-referrer">
+<title>New Sign-in - SheSay</title>
+<meta name="theme-color" content="#111111">
+<link rel="stylesheet" href="site.css">
+<style>
+  .restore-rows{width:100%;border-collapse:collapse;margin:8px 0 24px;font-size:15px}
+  .restore-rows td{padding:8px 0}
+  .restore-rows td:last-child{text-align:right;color:#555}
+  .restore-actions{display:block}
+  .restore-actions button{width:100%;height:35px;padding:0 18px;border:0;border-radius:18px;background:#111;color:#fff;font-size:13px;cursor:pointer;display:inline-flex;align-items:center;justify-content:center}
+  .restore-actions button:disabled{background:#ccc;cursor:default}
+  .restore-actions button[hidden]{display:none}
+  #status{margin-top:16px;color:#555}
+  #status p{margin:0 0 12px}
+</style>
+</head>
+<body><main class="site-shell"><article class="paper"><header class="page-heading"><h1>New Sign-in</h1></header>
+<div class="document">
+  <table class="restore-rows" id="rows" hidden>
+    <tr><td>Device</td><td id="device"></td></tr>
+    <tr><td>Location</td><td id="location"></td></tr>
+    <tr><td>Time</td><td id="time"></td></tr>
+  </table>
+  <div class="restore-actions"><button id="remove" type="button" hidden>Remove this device</button></div>
+  <div id="status" role="status" aria-live="polite">Loading…</div>
+</div></article></main>
+<script>
+(() => {
+  const api = 'https://api.shesayllc.com/rest/v1/rpc/';
+  const key = 'sb_publishable_JsggCmnvB1Q50l5z2W11Uw_AfKLxCx7';
+  const token = (new URLSearchParams(location.search).get('t') || '').trim();
+  // Keep the one-time link out of the address bar and browser history.
+  history.replaceState(null, '', location.pathname);
+  const status = document.getElementById('status');
+  const button = document.getElementById('remove');
+  const say = (...lines) => {
+    status.replaceChildren(...lines.map(text => {
+      const p = document.createElement('p');
+      p.textContent = text;
+      return p;
+    }));
+  };
+  const call = (fn, body) => fetch(api + fn, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', apikey: key },
+    body: JSON.stringify(body),
+  }).then(r => { if (!r.ok) throw new Error(); return r.json(); });
+  const time = iso => iso ? new Date(iso).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' }) : '';
+  const REMOVED = [
+    'The device has been signed out.',
+    'Your password has been reset to a random one, so no one can sign in with the old password.',
+    'To sign in again, open SheSay and tap "Forgot password" on the sign-in screen to set a new password.',
+  ];
+  const USED = 'This link has already been used.';
+  const EXPIRED = 'This link has expired. If you don’t recognize a sign-in, open SheSay and change your password in Settings.';
+  if (!/^[0-9a-f]{64}$/.test(token)) { say('This link is not valid.'); return; }
+  call('get_login_alert', { p_token: token }).then(info => {
+    if (!info) { say('This link is not valid.'); return; }
+    document.getElementById('device').textContent = info.device || '';
+    document.getElementById('location').textContent = info.location || 'Unknown';
+    document.getElementById('time').textContent = time(info.signed_in_at);
+    document.getElementById('rows').hidden = false;
+    if (info.state === 'open') {
+      say('If this wasn’t you, remove this device. Don’t share this page’s link with anyone.');
+      button.hidden = false;
+    } else {
+      say(info.state === 'used' ? USED : EXPIRED);
+    }
+  }).catch(() => say('Something went wrong. Please try again.'));
+  button.addEventListener('click', () => {
+    button.disabled = true;
+    call('remove_login_alert_device', { p_token: token }).then(result => {
+      button.hidden = true;
+      if (result === 'removed') say(...REMOVED);
+      else if (result === 'used') say(USED);
+      else if (result === 'expired') say(EXPIRED);
+      else say('This link is not valid.');
+    }).catch(() => { button.disabled = false; say('Something went wrong. Please try again.'); });
+  });
+})();
+</script>
+</body>
+</html>
