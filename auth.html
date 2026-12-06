@@ -376,7 +376,7 @@
         await SheSay.fusion('replaceExistingEmailAccount', {
           challengeId, password: $('password').value, nickname: $('nickname').value.trim(),
         }, verifiedSession.access_token);
-        await sb.auth.signOut();
+        await sb.auth.signOut({ scope: 'local' });
         const { error } = await sb.auth.signInWithPassword({
           email: $('email').value.trim(), password: $('password').value,
           options: { captchaToken: token },

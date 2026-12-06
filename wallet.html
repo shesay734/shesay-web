@@ -265,7 +265,7 @@
     }
     $('refresh').onclick = () => Promise.all([refreshBalance(), loadHistory(), loadTopupPromotions()]);
     $('historyMore').onclick = () => loadHistory(false);
-    $('logout').onclick = async () => { await sb.auth.signOut(); location.replace('auth.html#login'); };
+    $('logout').onclick = async () => { await sb.auth.signOut({ scope: 'local' }); location.replace('auth.html#login'); };
     document.querySelectorAll('.topup-amount').forEach(button => { button.onclick = () => selectAmount(button); });
     $('stripeCheckout').onclick = startCheckout;
     $('giftCardToggle').onclick = () => setGiftCardPanel($('giftCardPanel').classList.contains('hidden'));
