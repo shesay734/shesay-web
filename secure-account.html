@@ -59,7 +59,7 @@
     'To sign in again, open SheSay and tap "Forgot password" on the sign-in screen to set a new password.',
   ];
   const USED = 'This link has already been used.';
-  const EXPIRED = 'This link has expired. If you don’t recognize a sign-in, open SheSay and change your password in Settings.';
+  const EXPIRED = "This link has expired. If you don't recognize a sign-in, open SheSay and change your password in Settings.";
   if (!/^[0-9a-f]{64}$/.test(token)) { say('This link is not valid.'); return; }
   call('get_login_alert', { p_token: token }).then(info => {
     if (!info) { say('This link is not valid.'); return; }
@@ -68,7 +68,7 @@
     document.getElementById('time').textContent = time(info.signed_in_at);
     document.getElementById('rows').hidden = false;
     if (info.state === 'open') {
-      say('If this wasn’t you, remove this device. Don’t share this page’s link with anyone.');
+      say("If this wasn't you, remove this device. Don't share this page's link with anyone.");
       button.hidden = false;
     } else {
       say(info.state === 'used' ? USED : EXPIRED);
