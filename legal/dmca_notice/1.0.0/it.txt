@@ -1,7 +1,7 @@
 SheSay (l’«App», «noi», «nostro») è gestita da una società a responsabilità limitata registrata negli Stati Uniti. Rispettiamo i diritti di proprietà intellettuale altrui e ci aspettiamo che le nostre utenti e autrici facciano lo stesso. Questa pagina spiega come rispettiamo le disposizioni in materia di notifica e rimozione del Digital Millennium Copyright Act statunitense (DMCA), 17 U.S.C. § 512, e come i titolari dei diritti d’autore possono segnalare materiali presumibilmente illeciti pubblicati nell’App o su questo sito.
 1. Contatto designato per il diritto d’autore
 Se ritieni che contenuti disponibili nell’App o su questo sito violino il tuo diritto d’autore, invia una comunicazione scritta al nostro contatto designato per il diritto d’autore:
-Email: copyright@shesayllc.com
+| Email: copyright@shesayllc.com
 Questa casella è utilizzata esclusivamente per le notifiche di rimozione DMCA e le contro-notifiche. Ti preghiamo di non inviare segnalazioni sul diritto d’autore tramite il canale di feedback dell’app o l’email di assistenza generale, poiché ciò potrebbe ritardare la gestione. Le notifiche inviate a questo indirizzo sono gestite dal nostro agente designato per le questioni di diritto d’autore.
 2. Cosa deve contenere una notifica di rimozione valida
 Per consentirci di agire tempestivamente, la tua notifica deve includere tutti i seguenti elementi:
@@ -28,8 +28,8 @@ Il presente avviso riguarda esclusivamente le segnalazioni sul diritto d’autor
 Questioni di diritto d’autore: copyright@shesayllc.com
 Richieste generali e tutte le altre segnalazioni: support@shesayllc.com
 Eleanor
-SheSay LLC
-30 N Gould St Ste R
-Sheridan, WY 82801
-Telefono: 3077510207
-E-mail: copyright@shesayllc.com
+| SheSay LLC
+| 30 N Gould St Ste R
+| Sheridan, WY 82801
+| Telefono: 3077510207
+| E-mail: copyright@shesayllc.com

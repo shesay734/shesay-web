@@ -1,5 +1,5 @@
 {
-  "_readme": "Legal documents. To publish a new version: add legal/<key>/<version>/<locale>.txt for every language, add the version at the top of its \"versions\" list (version, published date, titles, locales) and set \"current\". Format: \"1. Heading\" lines are headings, \"• item\" lines are list items, other lines are paragraphs. Older versions stay as they are (version history).",
+  "_readme": "Legal documents. To publish a new version: add legal/<key>/<version>/<locale>.txt for every language, add the version at the top of its \"versions\" list (version, published date, titles, locales) and set \"current\". Format: \"1. Heading\" lines are headings, \"• item\" lines are list items, \"| text\" lines continue the previous paragraph on a new line, other lines are paragraphs. Older versions stay as they are (version history).",
   "documents": {
     "user_agreement": {
       "page": "terms-of-service.html",

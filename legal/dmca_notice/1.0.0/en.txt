@@ -1,7 +1,7 @@
 SheSay (the "App", "we", "our") is operated by a limited liability company registered in the United States. We respect the intellectual property rights of others and expect our users and authors to do the same. This page explains how we comply with the notice-and-takedown provisions of the U.S. Digital Millennium Copyright Act (DMCA), 17 U.S.C. § 512, and how copyright owners can report allegedly infringing material published in the App or on this website.
 1. Designated Copyright Contact
 If you believe that content available in the App or on this website infringes your copyright, please send a written notice to our designated copyright contact:
-Email: copyright@shesayllc.com
+| Email: copyright@shesayllc.com
 This mailbox is used only for DMCA takedown notices and counter-notices. Please do not send copyright complaints through the in-app feedback channel or through general support email, as this may delay handling. Notices sent to this address are handled by our designated agent for copyright matters.
 2. What a Valid Takedown Notice Must Contain
 To enable us to act promptly, your notice must include all of the following:
@@ -28,8 +28,8 @@ This notice covers copyright complaints only. Reports concerning child safety, p
 Copyright matters: copyright@shesayllc.com
 General enquiries and all other reports: support@shesayllc.com
 Eleanor
-SheSay LLC
-30 N Gould St Ste R
-Sheridan, WY 82801
-Phone: 3077510207
-Email: copyright@shesayllc.com
+| SheSay LLC
+| 30 N Gould St Ste R
+| Sheridan, WY 82801
+| Phone: 3077510207
+| Email: copyright@shesayllc.com

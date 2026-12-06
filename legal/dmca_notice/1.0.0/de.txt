@@ -1,7 +1,7 @@
 SheSay (die „App“, „wir“, „unser“) wird von einer in den Vereinigten Staaten eingetragenen Gesellschaft mit beschränkter Haftung betrieben. Wir respektieren die Rechte des geistigen Eigentums anderer und erwarten dies auch von unseren Nutzerinnen, Nutzern und Autorinnen. Diese Seite erläutert, wie wir die Notice-and-Takedown-Bestimmungen des US-amerikanischen Digital Millennium Copyright Act (DMCA), 17 U.S.C. § 512, einhalten und wie Urheberrechtsinhaber mutmaßlich rechtsverletzendes Material melden können, das in der App oder auf dieser Website veröffentlicht wurde.
 1. Benannte Kontaktstelle für Urheberrechtsfragen
 Wenn du der Ansicht bist, dass in der App oder auf dieser Website verfügbare Inhalte dein Urheberrecht verletzen, sende bitte eine schriftliche Mitteilung an unsere benannte Kontaktstelle für Urheberrechtsfragen:
-E-Mail: copyright@shesayllc.com
+| E-Mail: copyright@shesayllc.com
 Dieses Postfach wird ausschließlich für DMCA-Entfernungsaufforderungen und Gegendarstellungen verwendet. Bitte sende Urheberrechtsbeschwerden nicht über das Feedback in der App oder über die allgemeine Support-E-Mail, da dies die Bearbeitung verzögern kann. An diese Adresse gesendete Mitteilungen werden von unserem benannten Beauftragten für Urheberrechtsangelegenheiten bearbeitet.
 2. Pflichtangaben einer gültigen Entfernungsaufforderung
 Damit wir umgehend handeln können, muss deine Mitteilung alle folgenden Angaben enthalten:
@@ -28,8 +28,8 @@ Dieser Hinweis gilt nur für Urheberrechtsbeschwerden. Meldungen zu Kinderschutz
 Urheberrechtsangelegenheiten: copyright@shesayllc.com
 Allgemeine Anfragen und alle anderen Meldungen: support@shesayllc.com
 Eleanor
-SheSay LLC
-30 N Gould St Ste R
-Sheridan, WY 82801
-Telefon: 3077510207
-E-Mail: copyright@shesayllc.com
+| SheSay LLC
+| 30 N Gould St Ste R
+| Sheridan, WY 82801
+| Telefon: 3077510207
+| E-Mail: copyright@shesayllc.com

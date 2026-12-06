@@ -63,8 +63,9 @@
       });
       return texts[path];
     },
-    // "1. Heading" lines become headings, "• item" lines a list, everything
-    // else a paragraph (the same structure the app shows).
+    // "1. Heading" lines become headings, "• item" lines a list, "| text"
+    // lines continue the previous paragraph on a new line (addresses),
+    // everything else a paragraph (the same structure the app shows).
     render(content) {
       const out = [];
       let list = [];
@@ -77,6 +78,10 @@
         if (!line) { flush(); continue; }
         if (line.startsWith('•')) { list.push(line.replace(/^•\s*/, '')); continue; }
         flush();
+        if (line.startsWith('|') && out.length && out[out.length - 1].startsWith('<p>')) {
+          out[out.length - 1] = out[out.length - 1].replace(/<\/p>$/, `<br>${escape(line.replace(/^\|\s*/, ''))}</p>`);
+          continue;
+        }
         if (/^\d+\.\s/.test(line)) out.push(`<h2>${escape(line)}</h2>`);
         else out.push(`<p>${escape(line)}</p>`);
       }
