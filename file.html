@@ -34,6 +34,7 @@
     .preview { border: 1px solid var(--line); border-radius: 16px; background: #fafafa; overflow: auto; max-height: 75vh; }
     .preview img { display: block; max-width: 100%; height: auto; margin: auto; }
     .preview canvas { display: block; max-width: 100%; height: auto; margin: 0 auto 8px; background: #fff; }
+    .preview video { display: block; width: 100%; max-height: 75vh; margin: auto; background: #000; border-radius: 8px; }
     .preview pre { margin: 0; padding: 16px; white-space: pre-wrap; overflow-wrap: anywhere; font-size: 13px; line-height: 1.6; }
     .preview table { border-collapse: collapse; font-size: 13px; background: #fff; }
     .preview td, .preview th { border: 1px solid #e0e0e0; padding: 6px 8px; max-width: 240px; vertical-align: top; overflow-wrap: anywhere; }
@@ -87,6 +88,8 @@
     const isImage = f => (f.kind || 'image') === 'image';
     const nameOf = f => f.name || 'File';
     const formatBytes = n => { n = Number(n) || 0; if (n < 1024) return n + ' B'; const u = ['KB', 'MB', 'GB']; let i = -1; do { n /= 1024; i++; } while (n >= 1024 && i < u.length - 1); return n.toFixed(n < 10 ? 1 : 0) + ' ' + u[i]; };
+    // Videos the browser plays itself (2026-12-11: MP4 previews on the web).
+    const isVideo = f => f.kind === 'video' || ['mp4', 'm4v', 'mov', 'webm'].includes(ext(nameOf(f)));
     const kindOf = name => ({ pdf: 'pdf', txt: 'text', md: 'text', log: 'text', json: 'text', xml: 'text', csv: 'table', tsv: 'table', xlsx: 'table', xls: 'table', ods: 'table', docx: 'docx' })[ext(name)] || null;
     const scripts = {};
     const loadScript = src => scripts[src] ||= new Promise((ok, fail) => { const s = document.createElement('script'); s.src = src; s.onload = ok; s.onerror = fail; document.head.appendChild(s); });
@@ -183,6 +186,12 @@
       if (!url && file.expired) { box.appendChild(note(isImage(file) ? 'This image has expired.' : 'This file has expired.')); return; }
       if (!url) { box.appendChild(note('This file is unavailable')); return; }
       if (isImage(file)) { const img = document.createElement('img'); img.src = url; img.alt = nameOf(file); box.appendChild(img); return; }
+      if (isVideo(file)) {
+        const video = document.createElement('video');
+        video.src = url; video.controls = true; video.playsInline = true; video.preload = 'metadata';
+        video.onerror = () => box.replaceChildren(note('The preview could not be loaded. Download the file to open it.'));
+        box.appendChild(video); return;
+      }
       const kind = kindOf(nameOf(file));
       if (!kind) { box.appendChild(note('This file type cannot be previewed. Download it to open it.')); return; }
       box.appendChild(note('Loading preview…'));
