@@ -5,7 +5,7 @@ Wir erheben nur Daten, die für die Bereitstellung unserer Dienste erforderlich 
 • Profildaten: Spitzname, Profilbild und weitere Angaben, die du freiwillig machst.
 • Nutzerinhalte: Beiträge (Alltagsmomente, Berichte), Kommentare, Bilder und Fotos, die du in deine Galerie hochlädst.
 • Interaktionsdaten: deine Likes, Favoriten und Follows.
-• Geräte- und Protokolldaten: Gerätemodell, Version des Betriebssystems und Absturzprotokolle, die erhoben werden, um den Dienst stabil und sicher zu halten.
+• Geräte- und Protokolldaten: Gerätemodell, Version des Betriebssystems und Absturzprotokolle, die erhoben werden, um den Dienst stabil und sicher zu halten. Wir können außerdem deine IP-Adresse erheben, um dein Nutzungserlebnis zu verbessern.
 2. Wie wir die Daten verwenden
 • zur Bereitstellung von Registrierung, Anmeldung, Authentifizierung und Kontosicherheit;
 • zur Anzeige deiner Inhalte und zur Unterstützung von Community-Funktionen;

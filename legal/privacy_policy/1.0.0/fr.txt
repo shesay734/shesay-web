@@ -5,7 +5,7 @@ Nous ne collectons que les informations nécessaires à la fourniture de nos ser
 • Informations de profil : pseudonyme, avatar et autres détails que vous fournissez volontairement.
 • Contenu de l’utilisatrice : publications (moments quotidiens, reportages), commentaires, images et photos téléversées dans votre galerie.
 • Données d’interaction : vos mentions J’aime, favoris et abonnements.
-• Informations sur l’appareil et journaux : modèle d’appareil, version du système d’exploitation et journaux de plantage collectés pour maintenir la stabilité et la sécurité du service.
+• Informations sur l’appareil et journaux : modèle d’appareil, version du système d’exploitation et journaux de plantage collectés pour maintenir la stabilité et la sécurité du service. Nous pouvons également collecter votre adresse IP afin d’améliorer votre expérience.
 2. Comment nous utilisons les informations
 • Pour assurer l’inscription, la connexion, l’authentification et la sécurité du compte ;
 • Pour afficher votre contenu et prendre en charge les fonctionnalités communautaires ;

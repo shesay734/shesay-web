@@ -5,7 +5,7 @@ Coletamos apenas as informações necessárias para prestar nossos serviços:
 • Informações do perfil: apelido, avatar e outros dados que você fornece voluntariamente.
 • Conteúdo do usuário: posts (momentos do dia a dia, reportagens), comentários, imagens e fotos enviadas para sua galeria.
 • Dados de interação: suas curtidas, favoritos e quem você segue.
-• Informações de dispositivo e registros: modelo do dispositivo, versão do sistema operacional e registros de falhas coletados para manter o serviço estável e seguro.
+• Informações de dispositivo e registros: modelo do dispositivo, versão do sistema operacional e registros de falhas coletados para manter o serviço estável e seguro. Também podemos coletar seu endereço IP para ajudar a melhorar sua experiência.
 2. Como usamos as informações
 • Para oferecer cadastro, login, autenticação e segurança da conta;
 • Para exibir seu conteúdo e oferecer recursos da comunidade;

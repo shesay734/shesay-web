@@ -5,7 +5,7 @@ Raccogliamo solo le informazioni necessarie a fornire i nostri servizi:
 • Informazioni sul profilo: soprannome, avatar e altri dati che fornisci volontariamente.
 • Contenuti dell’utente: post (momenti quotidiani, reportage), commenti, immagini e foto caricate nella tua galleria.
 • Dati di interazione: i tuoi mi piace, i salvataggi e i follow.
-• Informazioni sul dispositivo e log: modello del dispositivo, versione del sistema operativo e log di errore raccolti per mantenere il servizio stabile e sicuro.
+• Informazioni sul dispositivo e log: modello del dispositivo, versione del sistema operativo e log di errore raccolti per mantenere il servizio stabile e sicuro. Potremmo inoltre raccogliere il tuo indirizzo IP per aiutare a migliorare la tua esperienza.
 2. Come utilizziamo le informazioni
 • Per fornire registrazione, accesso, autenticazione e sicurezza dell’account;
 • per mostrare i tuoi contenuti e supportare le funzioni della community;

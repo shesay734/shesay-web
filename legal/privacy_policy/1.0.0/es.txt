@@ -5,7 +5,7 @@ Solo recopilamos la información necesaria para prestar nuestros servicios:
 • Información del perfil: apodo, avatar y otros datos que facilitas voluntariamente.
 • Contenido del usuario: publicaciones (momentos diarios, reportajes), comentarios, imágenes y fotos que subes a tu galería.
 • Datos de interacción: tus me gusta, favoritos y seguimientos.
-• Información del dispositivo y registros: modelo del dispositivo, versión del sistema operativo y registros de fallos recopilados para mantener el servicio estable y seguro.
+• Información del dispositivo y registros: modelo del dispositivo, versión del sistema operativo y registros de fallos recopilados para mantener el servicio estable y seguro. También podemos recopilar tu dirección IP para ayudar a mejorar tu experiencia.
 2. Cómo usamos la información
 • Para prestar el registro, el inicio de sesión, la autenticación y la seguridad de la cuenta;
 • Para mostrar tu contenido y ofrecer las funciones de la comunidad;
