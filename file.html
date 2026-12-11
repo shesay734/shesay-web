@@ -11,7 +11,10 @@
   <link rel="stylesheet" href="site.css">
   <link rel="stylesheet" href="share.css">
   <style>
-    .share-files .content { padding: clamp(22px, 5vw, 40px); }
+    /* Item 212 (2026-12-11): shared files are not nested in a card or a
+       framed box, so the file uses the page's full width. */
+    .share-page.share-files .card { border: 0; border-radius: 0; background: none; box-shadow: none; overflow: visible; }
+    .share-files .content { padding: 0; }
     .share-files .owner { display: flex; align-items: center; gap: 10px; margin: 0 0 18px; color: var(--muted); font-size: 13px; }
     .share-files .owner img { width: 32px; height: 32px; border-radius: 50%; object-fit: cover; background: #eee; }
     .share-files .path { display: flex; flex-wrap: wrap; gap: 4px; margin: 0 0 12px; font-size: 13px; color: var(--muted); }
@@ -31,15 +34,15 @@
     .viewer .actions { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 20px; }
     .viewer .actions a, .viewer .actions button { flex: 1; min-width: 140px; display: flex; align-items: center; justify-content: center; }
     .viewer .back { margin: 0 0 14px; padding: 0; border: 0; background: none; color: #111; font: inherit; font-size: 13px; cursor: pointer; }
-    .preview { border: 1px solid var(--line); border-radius: 16px; background: #fafafa; overflow: auto; max-height: 75vh; }
+    .preview { overflow: auto; max-height: 75vh; }
     .preview img { display: block; max-width: 100%; height: auto; margin: auto; }
     .preview canvas { display: block; max-width: 100%; height: auto; margin: 0 auto 8px; background: #fff; }
     .preview video { display: block; width: 100%; max-height: 75vh; margin: auto; background: #000; border-radius: 8px; }
-    .preview pre { margin: 0; padding: 16px; white-space: pre-wrap; overflow-wrap: anywhere; font-size: 13px; line-height: 1.6; }
+    .preview pre { margin: 0; padding: 0; white-space: pre-wrap; overflow-wrap: anywhere; font-size: 13px; line-height: 1.6; }
     .preview table { border-collapse: collapse; font-size: 13px; background: #fff; }
     .preview td, .preview th { border: 1px solid #e0e0e0; padding: 6px 8px; max-width: 240px; vertical-align: top; overflow-wrap: anywhere; }
     .preview tr:first-child td { background: #f5f5f5; font-weight: 700; }
-    .preview .doc { padding: 16px 20px; background: #fff; font-size: 15px; line-height: 1.7; overflow-wrap: anywhere; }
+    .preview .doc { padding: 0; font-size: 15px; line-height: 1.7; overflow-wrap: anywhere; }
     .preview .doc img { max-width: 100%; }
     .preview .note { padding: 40px 20px; text-align: center; color: var(--muted); }
     .progress { position: fixed; top: 0; left: 0; height: 3px; width: 0; background: linear-gradient(90deg, #cd82fb, #b766fa, #a04af7); z-index: 50; transition: width .15s; }
