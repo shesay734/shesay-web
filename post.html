@@ -143,12 +143,57 @@
         }
       }
       el.innerHTML = html;
+      // Item 240: a picture visitors may not see (failed or still in review)
+      // is left out instead of showing as a broken image.
+      el.querySelectorAll('img.body-image').forEach(img => {
+        if (img.complete && img.naturalWidth === 0 && img.currentSrc) img.remove();
+        else img.addEventListener('error', () => img.remove());
+      });
+      // Items 240/251: a failed picture or file link is shown to its owner
+      // only, with the red mark; others (and anything still in review that
+      // is not theirs) don't see it.
+      applyMediaVerdicts(el);
       const appLink = document.createElement('a');
       appLink.className = 'button open-app';
       appLink.href = `shesay://post?id=${encodeURIComponent(row.id)}`;
       appLink.textContent = 'Continue in SheSay';
       el.appendChild(appLink);
       bindPurchaseButtons();
+    }
+    const violationMark = () => {
+      const mark = document.createElement('span');
+      mark.textContent = '!';
+      mark.setAttribute('aria-label', 'Visible only to you');
+      mark.style.cssText = 'display:inline-flex;align-items:center;justify-content:center;width:16px;height:16px;border-radius:50%;background:#E53935;color:#fff;font:700 11px/1 sans-serif;vertical-align:middle;margin-left:4px';
+      return mark;
+    };
+    async function applyMediaVerdicts(root) {
+      const items = [
+        ...[...root.querySelectorAll('img.body-image')].map(node => ({ node, url: node.getAttribute('src') })),
+        ...[...root.querySelectorAll('a.cloud-link')].map(node => ({ node, url: node.getAttribute('href') })),
+      ].filter(item => item.url);
+      if (!items.length) return;
+      const main = url => url.replace(/\/thumb_([^/]*)$/, '/$1');
+      const { data, error } = await sb.rpc('get_media_verdicts', { p_urls: [...new Set(items.map(item => item.url))] });
+      if (error || !Array.isArray(data)) return;
+      const verdicts = new Map(data.map(row => [main(row.url), row]));
+      for (const { node, url } of items) {
+        const row = verdicts.get(main(url));
+        if (!row) continue;
+        if (!row.mine) { node.remove(); continue; }
+        if (row.verdict !== 'failed') continue;
+        if (node.tagName === 'IMG') {
+          const box = document.createElement('span');
+          box.style.cssText = 'position:relative;display:block';
+          node.replaceWith(box);
+          box.appendChild(node);
+          const mark = violationMark();
+          mark.style.cssText += ';position:absolute;top:8px;right:8px;margin:0;width:18px;height:18px';
+          box.appendChild(mark);
+        } else {
+          node.after(violationMark());
+        }
+      }
     }
     async function load() {
       if (!id) { el.innerHTML = '<p class="post-error">This share link is invalid.</p>'; return; }
