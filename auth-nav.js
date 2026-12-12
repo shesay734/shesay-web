@@ -22,7 +22,7 @@
   account.hidden = true;
   account.innerHTML = `
     <button class="account-nav-trigger" type="button" aria-haspopup="true" aria-expanded="false" aria-controls="account-nav-dropdown">
-      <span class="account-nav-avatar" aria-hidden="true"><img alt="" hidden><span>?</span></span>
+      <span class="account-nav-avatar" aria-hidden="true"><img alt="" hidden><span><svg viewBox="0 0 24 24" width="16" height="16" fill="#9e9e9e"><path d="M12 12c2.21 0 4-1.79 4-4s-1.79-4-4-4-4 1.79-4 4 1.79 4 4 4zm0 2c-2.67 0-8 1.34-8 4v2h16v-2c0-2.66-5.33-4-8-4z"/></svg></span></span>
       <span class="account-nav-name"></span>
       <span class="account-nav-chevron" aria-hidden="true">⌄</span>
     </button>
@@ -106,7 +106,7 @@
   // Draws the signed-in menu (also used at once from the cached account).
   function showAccount(nickname, avatarUrl) {
     nameEl.textContent = nickname;
-    fallback.textContent = Array.from(nickname.trim())[0]?.toUpperCase() || '?';
+    // The app's one default avatar: a grey person on #F0F2F5.
     fallback.hidden = false;
     image.hidden = true;
     image.removeAttribute('src');

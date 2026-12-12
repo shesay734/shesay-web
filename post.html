@@ -44,11 +44,144 @@
     // Post bodies are Markdown (bold, headings, links, images), as in the app:
     // each empty line stays visible, and the HTML is sanitized. Cloud Service
     // files inserted in a post are links to their share page.
+    // Item 269: the app's picture blocks. Swipe: one item at a time, as tall
+    // as the page is wide, with dots (or 3/12 past 9 items) under it.
+    // Collage: one item at its shape, two side by side, three or more as a
+    // big one beside two (+N on the last). A tap opens them full screen.
+    const isVideoUrl = url => /\.(mp4|m4v|mov|webm)(\?|#|$)/i.test(url);
+    const mediaNode = (url, { controls = false, fit = 'cover' } = {}) => {
+      const node = document.createElement(isVideoUrl(url) ? 'video' : 'img');
+      node.setAttribute('src', url);
+      node.className = 'gallery-media';
+      node.style.objectFit = fit;
+      // Not visible to visitors (in review / failed): left out.
+      node.addEventListener('error', () => node.closest('.gallery-tile, .gallery-swipe-page')?.remove());
+      if (node.tagName === 'VIDEO') {
+        node.setAttribute('playsinline', '');
+        node.setAttribute('preload', 'metadata');
+        if (controls) node.setAttribute('controls', '');
+        else {
+          // A tile shows the video's first frame (mobile browsers show
+          // nothing for preload alone).
+          node.muted = true;
+          node.setAttribute('src', `${url}#t=0.1`);
+        }
+      } else {
+        node.loading = 'lazy';
+        node.alt = '';
+      }
+      return node;
+    };
+    const tile = (url, onTap, more = 0) => {
+      const cell = document.createElement('div');
+      cell.className = 'gallery-tile';
+      cell.dataset.url = url;
+      cell.appendChild(mediaNode(url));
+      if (isVideoUrl(url)) {
+        const mark = document.createElement('span');
+        mark.className = 'gallery-play';
+        cell.appendChild(mark);
+      }
+      if (more > 0) {
+        const plus = document.createElement('span');
+        plus.className = 'gallery-more';
+        plus.textContent = `+${more}`;
+        cell.appendChild(plus);
+      }
+      cell.addEventListener('click', onTap);
+      return cell;
+    };
+    function openGalleryViewer(urls, start) {
+      const viewer = document.createElement('div');
+      viewer.className = 'gallery-viewer';
+      const track = document.createElement('div');
+      track.className = 'gallery-viewer-track';
+      urls.forEach(url => {
+        const page = document.createElement('div');
+        page.className = 'gallery-viewer-page';
+        page.appendChild(mediaNode(url, { controls: true, fit: 'contain' }));
+        track.appendChild(page);
+      });
+      const close = document.createElement('button');
+      close.className = 'gallery-viewer-close';
+      close.setAttribute('aria-label', 'Close');
+      close.textContent = '✕';
+      close.addEventListener('click', () => viewer.remove());
+      viewer.append(track, close);
+      document.body.appendChild(viewer);
+      track.scrollLeft = track.clientWidth * start;
+    }
+    function layoutGallery(root) {
+      const urls = JSON.parse(root.dataset.urls || '[]');
+      root.replaceChildren();
+      if (!urls.length) { root.remove(); return; }
+      if (root.dataset.layout === 'collage') {
+        const shown = urls.slice(0, 3);
+        const open = i => () => openGalleryViewer(urls, i);
+        const grid = document.createElement('div');
+        grid.className = `gallery-collage n${shown.length}`;
+        shown.forEach((url, i) => grid.appendChild(
+          tile(url, open(i), i === shown.length - 1 ? urls.length - shown.length : 0)));
+        // One picture keeps its shape, cropped to the golden ratio at most
+        // (item 219); one video is 16:9.
+        const only = grid.children.length === 1 && grid.querySelector('img');
+        if (only) only.addEventListener('load', () => {
+          const ratio = Math.min(Math.max(only.naturalWidth / Math.max(only.naturalHeight, 1), 0.618), 1 / 0.618);
+          grid.style.setProperty('--ratio', String(ratio));
+        });
+        root.appendChild(grid);
+        return;
+      }
+      const track = document.createElement('div');
+      track.className = 'gallery-swipe';
+      urls.forEach(url => {
+        const page = document.createElement('div');
+        page.className = 'gallery-swipe-page';
+        const media = mediaNode(url, { controls: true, fit: 'contain' });
+        if (media.tagName === 'IMG') media.addEventListener('click', () => openGalleryViewer(urls, urls.indexOf(url)));
+        page.appendChild(media);
+        track.appendChild(page);
+      });
+      const position = document.createElement('div');
+      position.className = 'gallery-position';
+      const show = page => {
+        if (urls.length > 9) { position.textContent = `${page + 1}/${urls.length}`; return; }
+        position.replaceChildren(...urls.map((_, i) => {
+          const dot = document.createElement('span');
+          dot.className = i === page ? 'on' : '';
+          return dot;
+        }));
+      };
+      track.addEventListener('scroll', () => show(Math.round(track.scrollLeft / Math.max(track.clientWidth, 1))));
+      show(0);
+      root.append(track, position);
+    }
+    const galleryElement = ({ layout, urls }) => {
+      const root = document.createElement('div');
+      root.className = 'gallery';
+      root.dataset.layout = layout;
+      root.dataset.urls = JSON.stringify(urls);
+      return root;
+    };
     const bodyHtml = value => {
       // A run of empty lines keeps one real empty line (lists, quotes and
       // headings end there); each further one is a visible empty line. A plain
       // line right under a list item starts a new paragraph (same as the app).
-      const lines = String(value ?? '').replace(/<!--[\s\S]*?-->/g, '').split('\n');
+      // A video (`<!--video:URL-->`, alone or in an image block) is kept as an
+      // image line and turned into a player below; other markers are dropped.
+      // Item 269: swipe / collage blocks are laid out as in the app; each
+      // becomes a placeholder line here and a gallery after sanitizing.
+      const galleries = [];
+      const lines = String(value ?? '')
+        .replace(/\n{0,2}<!--images:(swipe|collage)-->\s*((?:(?:!\[[^\]]*\]\([^)\s]+\)|<!--video:[^>\s]+-->)\s*)+)<!--\/images-->\n{0,2}/g, (_, layout, inner) => {
+          const urls = [...inner.matchAll(/!\[[^\]]*\]\(([^)\s]+)\)|<!--video:([^>\s]+)-->/g)]
+            .map(m => m[1] || m[2]).filter(url => /^https:\/\//i.test(url));
+          if (urls.length < 2) return `\n${inner}\n`;
+          galleries.push({ layout, urls });
+          return `\n\nSHESAYGALLERY${galleries.length - 1}\n\n`;
+        })
+        .replace(/<!--video:(https:\/\/[^>\s]+)-->/g, '![]($1)')
+        .replace(/<!--[\s\S]*?-->/g, '').split('\n');
       const listItem = /^\s{0,3}([-*+]|\d{1,9}[.)])\s/;
       const out = [];
       let fence = false, blanks = 0, afterList = false;
@@ -63,8 +196,17 @@
           blanks = 0; afterList = false;
         }
         if (!fence) {
+          // Text is never turned into a heading by a line under it: `---`
+          // is a rule, `===` / `-` / `--` stay plain text (as in the app).
+          const above = out.length && out[out.length - 1].trim() !== '';
+          if (!afterList && above && /^ {0,3}(=+|-{1,2})[ \t]*$/.test(line)) {
+            const at = line.search(/[=-]/);
+            out.push(`${line.slice(0, at)}\\${line.slice(at)}`);
+            continue;
+          }
           if (afterList && !listItem.test(line) && !/^\s/.test(line)) out.push('');
           afterList = listItem.test(line) || (afterList && /^\s/.test(line));
+          if (/^ {0,3}-{3,}[ \t]*$/.test(line) && out.length && out[out.length - 1].trim() !== '') out.push('');
         }
         if (isFence) fence = !fence;
         out.push(line);
@@ -79,6 +221,20 @@
       const box = document.createElement('div');
       box.innerHTML = clean;
       box.querySelectorAll('img').forEach(img => { img.className = 'body-image'; img.loading = 'lazy'; img.alt = ''; });
+      box.querySelectorAll('img[src]').forEach(img => {
+        if (!/\.(mp4|m4v|mov|webm)(\?|#|$)/i.test(img.getAttribute('src'))) return;
+        const video = document.createElement('video');
+        video.className = 'body-image body-video';
+        video.setAttribute('src', img.getAttribute('src'));
+        video.setAttribute('controls', '');
+        video.setAttribute('playsinline', '');
+        video.setAttribute('preload', 'metadata');
+        img.replaceWith(video);
+      });
+      box.querySelectorAll('p').forEach(node => {
+        const m = /^SHESAYGALLERY(\d+)$/.exec(node.textContent.trim());
+        if (m && galleries[+m[1]]) node.replaceWith(galleryElement(galleries[+m[1]]));
+      });
       box.querySelectorAll('a[href]').forEach(a => { a.rel = 'noopener'; });
       // Cloud Service links look as in the app (🔗 name, bold purple) and open
       // that file's share page.
@@ -143,6 +299,7 @@
         }
       }
       el.innerHTML = html;
+      el.querySelectorAll('.gallery').forEach(layoutGallery);
       // Item 240: a picture visitors may not see (failed or still in review)
       // is left out instead of showing as a broken image.
       el.querySelectorAll('img.body-image').forEach(img => {
@@ -168,8 +325,13 @@
       return mark;
     };
     async function applyMediaVerdicts(root) {
+      // Gallery blocks (item 269): the urls visitors may not see are left
+      // out of the block and it is laid out again.
+      const galleries = [...root.querySelectorAll('.gallery')];
+      const galleryUrls = galleries.flatMap(g => JSON.parse(g.dataset.urls || '[]'));
       const items = [
         ...[...root.querySelectorAll('img.body-image')].map(node => ({ node, url: node.getAttribute('src') })),
+        ...galleryUrls.map(url => ({ node: null, url })),
         ...[...root.querySelectorAll('a.cloud-link')].map(node => ({ node, url: node.getAttribute('href') })),
       ].filter(item => item.url);
       if (!items.length) return;
@@ -177,7 +339,16 @@
       const { data, error } = await sb.rpc('get_media_verdicts', { p_urls: [...new Set(items.map(item => item.url))] });
       if (error || !Array.isArray(data)) return;
       const verdicts = new Map(data.map(row => [main(row.url), row]));
+      for (const g of galleries) {
+        const kept = JSON.parse(g.dataset.urls || '[]').filter(url => {
+          const row = verdicts.get(main(url));
+          return !row || row.mine;
+        });
+        g.dataset.urls = JSON.stringify(kept);
+        layoutGallery(g);
+      }
       for (const { node, url } of items) {
+        if (!node) continue;
         const row = verdicts.get(main(url));
         if (!row) continue;
         if (!row.mine) { node.remove(); continue; }
