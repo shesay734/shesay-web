@@ -53,7 +53,8 @@ jobs:
               parser = ScriptParser()
               parser.feed(html.read_text(encoding='utf-8'))
               for src in parser.local_scripts:
-                  path = html.parent / src
+                  # Drop cache-busting "?v=..." and "#..." parts; the browser loads the file itself.
+                  path = html.parent / src.split('?', 1)[0].split('#', 1)[0]
                   if not path.exists():
                       raise SystemExit(f'{html}: missing local script {src}')
               for index, script in enumerate(parser.inline_scripts, 1):
@@ -69,7 +70,14 @@ jobs:
       - name: Reject server secrets in public web files
         shell: bash
         run: |
-          if grep -RniE 'service[_-]?role|sb_secret_' --include='*.js' --include='*.html' .; then
+          # Site files: any mention of a server key fails.
+          if grep -RniE 'service[_-]?role|sb_secret_' --include='*.js' --include='*.html' --exclude-dir=vendor .; then
+            echo "Server-side Supabase credentials must not be committed to the public web app."
+            exit 1
+          fi
+          # vendor/ holds third-party libraries (supabase-js names the "sb_secret_" prefix in its code),
+          # so there only an actual secret key value fails.
+          if grep -RnoE 'sb_secret_[A-Za-z0-9_-]{16,}' --include='*.js' --include='*.html' vendor; then
             echo "Server-side Supabase credentials must not be committed to the public web app."
             exit 1
           fi
