@@ -15,6 +15,9 @@
        framed box, so the file uses the page's full width. */
     .share-page.share-files .card { border: 0; border-radius: 0; background: none; box-shadow: none; overflow: visible; }
     .share-files .content { padding: 0; }
+    /* The waiting and error message ("Loading files…", "This link does not
+       exist…") follows item 212 too: no frame of its own (2026-12-17). */
+    .share-page.share-files .status { border: 0; border-radius: 0; background: none; }
     .share-files .owner { display: flex; align-items: center; gap: 10px; margin: 0 0 18px; color: var(--muted); font-size: 13px; }
     .share-files .owner img { width: 32px; height: 32px; border-radius: 50%; object-fit: cover; background: #eee; }
     .share-files .path { display: flex; flex-wrap: wrap; gap: 4px; margin: 0 0 12px; font-size: 13px; color: var(--muted); }
