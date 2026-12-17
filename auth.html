@@ -310,6 +310,14 @@
         await SheSay.sendCode({ email, purpose: mode === 'register' ? 'signup' : 'login', captchaToken: token });
       } catch (error) {
         if (error.code === 'cooldown') startResendWait(error.retryAfter || 60);
+        // A code may already be on its way: a resend refused for the
+        // cooldown means one went out within the last minute, and a send
+        // whose answer was lost on the network may have gone out too. Keep
+        // the challenge so Sign up can check the code; a wrong code is
+        // still refused there.
+        if (started?.challengeId && (error.code === 'cooldown' || !error.code)) {
+          challengeId = started.challengeId;
+        }
         throw error;
       } finally {
         updateGates();
