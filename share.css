@@ -25,39 +25,40 @@
 /* Shared posts sit on the page itself, not in a card. */
 .shared-post { padding: 0; border: 0; background: none; box-shadow: none; }
 .share-page .shared-post .body { white-space: normal; }
-/* Keep leading and repeated spaces on text lines, matching the app's RichText
-   rendering, while structural newlines between HTML blocks stay collapsed. */
-.share-page .shared-post .body p { margin: 0 0 12px; white-space: pre-wrap; }
+/* Item 355: as in the app (blockSpacing: 0), every empty line in the source
+   is one real empty line at the body's own line height, and blocks add no
+   gap of their own. Leading/repeated spaces on text lines are kept
+   (pre-wrap). */
+.share-page .shared-post .body p { margin: 0; white-space: pre-wrap; }
 .share-page .shared-post .body strong, .share-page .shared-post .body b { font-weight: 700; color: var(--ink); }
 .share-page .shared-post .body em, .share-page .shared-post .body i { font-style: italic; }
 .share-page .shared-post .body del, .share-page .shared-post .body s { text-decoration: line-through; }
-.share-page .shared-post .body h1, .share-page .shared-post .body h2, .share-page .shared-post .body h3, .share-page .shared-post .body h4, .share-page .shared-post .body h5, .share-page .shared-post .body h6 { margin: 18px 0 10px; color: var(--ink); font-weight: 700; line-height: 1.45; letter-spacing: 0; white-space: pre-wrap; }
+.share-page .shared-post .body h1, .share-page .shared-post .body h2, .share-page .shared-post .body h3, .share-page .shared-post .body h4, .share-page .shared-post .body h5, .share-page .shared-post .body h6 { margin: 0; color: var(--ink); font-weight: 700; line-height: 1.45; letter-spacing: 0; white-space: pre-wrap; }
 .share-page .shared-post .body h1 { font-size: 24px; }
 .share-page .shared-post .body h2 { font-size: 22px; }
 .share-page .shared-post .body h3 { font-size: 18px; }
 .share-page .shared-post .body h4 { font-size: 16.5px; }
 .share-page .shared-post .body h5 { font-size: 15.5px; }
 .share-page .shared-post .body h6 { font-size: 15px; }
-.share-page .shared-post .body ul, .share-page .shared-post .body ol { margin: 0 0 12px; padding-left: 24px; white-space: normal; }
-.share-page .shared-post .body li { margin: 2px 0; white-space: pre-wrap; }
-.share-page .shared-post .body li > p { margin: 0 0 6px; }
-.share-page .shared-post .body li > p:last-child { margin-bottom: 0; }
-.share-page .shared-post .body li > ul, .share-page .shared-post .body li > ol { margin: 4px 0 0; }
+.share-page .shared-post .body ul, .share-page .shared-post .body ol { margin: 0; padding-left: 24px; white-space: normal; }
+.share-page .shared-post .body li { margin: 0; white-space: pre-wrap; }
+.share-page .shared-post .body li > p { margin: 0; }
+.share-page .shared-post .body li > ul, .share-page .shared-post .body li > ol { margin: 0; }
 .share-page .shared-post .body code { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: .88em; padding: 1px 5px; border-radius: 4px; background: #f2f2f2; color: #111111; }
-.share-page .shared-post .body pre { margin: 12px 0; padding: 12px; border-radius: 8px; background: #f2f2f2; overflow-x: auto; line-height: 1.6; }
+.share-page .shared-post .body pre { margin: 6px 0; padding: 12px; border-radius: 8px; background: #f2f2f2; overflow-x: auto; line-height: 1.6; }
 .share-page .shared-post .body pre code { padding: 0; border-radius: 0; background: none; font-size: 13.5px; white-space: pre; }
-.share-page .shared-post .body table { border-collapse: collapse; margin: 12px 0; max-width: 100%; display: block; overflow-x: auto; font-size: 15px; }
+.share-page .shared-post .body table { border-collapse: collapse; margin: 6px 0; max-width: 100%; display: block; overflow-x: auto; font-size: 15px; }
 .share-page .shared-post .body th, .share-page .shared-post .body td { border: 1px solid #d0d0d5; padding: 4px 10px; text-align: left; white-space: pre-wrap; }
 .share-page .shared-post .body th { font-weight: 700; color: var(--ink); background: #fafafa; }
 .share-page .shared-post .body a { color: #bb69fb; text-decoration: underline; overflow-wrap: anywhere; }
 .share-page .shared-post .body a.cloud-link { font-weight: 700; text-decoration: none; }
-/* A `---` rule runs across the whole screen, in the grey of the app's Home button. */
+/* A `---` rule takes one body line with a 1px line in the middle, across the screen. */
 .share-post { overflow-x: clip; }
-.share-page .shared-post .body hr { height: 1px; margin: 12px calc(50% - 50vw); border: 0; background: #f0f2f5; }
+.share-page .shared-post .body hr { height: 1px; margin: calc((1.95em - 1px) / 2) calc(50% - 50vw); border: 0; background: #f0f2f5; }
 .share-page .shared-post .body blockquote hr, .share-page .shared-post .body .md-callout hr, .share-page .shared-post .body .md-custom hr { margin-inline: 0; }
-.share-page .shared-post .body blockquote { margin: 12px 0; padding-left: 12px; border-left: 3px solid #f0f2f5; color: #555555; }
-.share-page .shared-post .body .md-custom { margin: 12px 0; padding: 12px; border-radius: 8px; background: #f6f6f8; }
-.share-page .shared-post .body .md-callout { margin: 12px 0; padding: 10px 12px; border-left: 3px solid #0969da; background: rgba(9, 105, 218, .08); }
+.share-page .shared-post .body blockquote { margin: 0; padding-left: 12px; border-left: 3px solid #f0f2f5; color: #555555; }
+.share-page .shared-post .body .md-custom { margin: 6px 0; padding: 12px; border-radius: 8px; background: #f6f6f8; }
+.share-page .shared-post .body .md-callout { margin: 6px 0; padding: 10px 12px; border-left: 3px solid #0969da; background: rgba(9, 105, 218, .08); }
 .share-page .shared-post .body .md-callout-title { font-size: 15px; font-weight: 700; color: #0969da; margin-bottom: 4px; }
 .share-page .shared-post .body .md-callout-tip { border-left-color: #1a7f37; background: rgba(26, 127, 55, .08); }
 .share-page .shared-post .body .md-callout-tip .md-callout-title { color: #1a7f37; }
@@ -84,7 +85,7 @@
 .share-author { display: flex; align-items: center; gap: 9px; }
 .share-author::before { content: ''; width: 8px; height: 8px; flex: none; border-radius: 50%; background: #111111; box-shadow: 0 0 0 4px #f5f5f5; margin: 0 4px; }
 .share-page .body, .share-page .synopsis { margin-top: 28px; color: #4c4051; font-size: 16px; line-height: 1.95; white-space: pre-wrap; overflow-wrap: anywhere; }
-.share-page .body-image { display: block; max-width: 100%; height: auto; margin: 12px auto; border-radius: 16px; }
+.share-page .body-image { display: block; max-width: 100%; height: auto; margin: 0 auto; border-radius: 16px; }
 .share-page .body-video { width: 100%; max-height: 75vh; background: #000; }
 .share-page .publication-cover { display: block; width: 100%; max-height: 520px; margin-top: 28px; object-fit: contain; border-radius: 16px; background: #f7f7f7; }
 .publication-tags { display: flex; flex-wrap: wrap; gap: 8px; margin: 24px 0 0; }

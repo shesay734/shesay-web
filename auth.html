@@ -330,8 +330,23 @@
       const email = $('email').value.trim();
       const code = $('code').value.trim();
       if (!code) throw new Error('Enter the email verification code.');
-      const { error } = await sb.auth.verifyOtp({ email, token: code, type: 'email' });
+      const { data, error } = await sb.auth.verifyOtp({ email, token: code, type: 'email' });
       if (error) throw error;
+      // A code requested on Sign up can also be typed here. Until Sign up
+      // completes, that email has no account (no profile): do not sign in to
+      // the half-made sign-up; send the person to Sign up instead.
+      const userId = data.user?.id || data.session?.user?.id;
+      const { data: profile } = userId
+        ? await sb.from('profiles').select('id').eq('id', userId).maybeSingle()
+        : { data: null };
+      if (!profile) {
+        await sb.auth.signOut({ scope: 'local' });
+        resendIn = 0;
+        setMode('register');
+        $('email').value = email;
+        showNotice("This email isn't registered yet. Please sign up first.", 'error');
+        return;
+      }
       await finish();
     }
     $('loginTab').onclick = () => setMode('login');

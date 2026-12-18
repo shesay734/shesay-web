@@ -6,8 +6,8 @@
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <meta name="theme-color" content="#111111">
   <title>SheSay post</title>
-  <link rel="stylesheet" href="site.css?v=20261218b">
-  <link rel="stylesheet" href="share.css?v=20261218b">
+  <link rel="stylesheet" href="site.css?v=20261218c">
+  <link rel="stylesheet" href="share.css?v=20261218c">
 </head>
 <body class="share-page share-post">
   <main class="share-shell">
@@ -281,26 +281,9 @@
         bq.replaceWith(callout);
       });
     };
-    const bodyHtml = (value, depth = 0) => {
-      // A run of empty lines keeps one real empty line (lists, quotes and
-      // headings end there); each further one is a visible empty line. A plain
-      // line right under a list item starts a new paragraph (same as the app).
-      // A video (`<!--video:URL-->`, alone or in an image block) is kept as an
-      // image line and turned into a player below; other markers are dropped.
-      // Item 269: swipe / collage blocks are laid out as in the app; each
-      // becomes a placeholder line here and a gallery after sanitizing.
-      const galleries = [];
+    const renderMarkdownChunk = (chunk, depth = 0) => {
       const customs = [];
-      const normalized = String(value ?? '').replace(/\r\n?/g, '\n');
-      const withFootnotes = depth === 0 ? renderFootnotes(normalized) : normalized;
-      const rawLines = withFootnotes
-        .replace(/\n{0,2}<!--images:(swipe|collage)-->\s*((?:(?:!\[[^\]]*\]\([^)\s]+\)|<!--video:[^>\s]+-->)\s*)+)<!--\/images-->\n{0,2}/g, (_, layout, inner) => {
-          const urls = [...inner.matchAll(/!\[[^\]]*\]\(([^)\s]+)\)|<!--video:([^>\s]+)-->/g)]
-            .map(m => m[1] || m[2]).filter(url => /^https:\/\//i.test(url));
-          if (urls.length < 2) return `\n${inner}\n`;
-          galleries.push({ layout, urls });
-          return `\n\nSHESAYGALLERY${galleries.length - 1}\n\n`;
-        })
+      const rawLines = chunk
         .replace(/<!--video:(https:\/\/[^>\s]+)-->/g, '![]($1)')
         .replace(/<!--[\s\S]*?-->/g, '').split('\n');
       const fenceRe = /^\s{0,3}(```|~~~)/;
@@ -352,8 +335,17 @@
         if (!fence && line.trim() === '') { blanks++; continue; }
         if (blanks > 0) {
           if (out.length) {
+            // Exact match to preserveBlankLines in the app (blockSpacing: 0):
+            // each blank line becomes one visible empty line between real
+            // paragraph breaks, except synthetic breaks next to SHESAYCUSTOM.
+            const prevIsCustom = /^SHESAYCUSTOM\d+$/.test(out[out.length - 1].trim());
+            const curIsCustom = /^SHESAYCUSTOM\d+$/.test(line.trim());
+            const emit = (prevIsCustom || curIsCustom) ? Math.max(0, blanks - 1) : blanks;
             out.push('');
-            if (blanks > 1) { for (let n = 1; n < blanks; n++) out.push('\u00a0'); out.push(''); }
+            if (emit > 0) {
+              for (let n = 0; n < emit; n++) out.push('\u00a0');
+              out.push('');
+            }
           }
           blanks = 0; afterList = false;
         }
@@ -404,20 +396,16 @@
         video.setAttribute('preload', 'metadata');
         img.replaceWith(video);
       });
-      // Block media already start and end on their own line; drop a single
-      // adjacent <br> from `breaks: true` so it does not create a phantom empty
-      // line above or below the image/video.
+      // Match the app: a block image has 0 vertical margin; a single newline
+      // BEFORE it breaks onto the image line without an extra blank line,
+      // while a newline AFTER it (<br>) creates 1 exact line gap below it
+      // (matching Flutter's softLineBreak behavior on `text![](img)\nnext`).
       box.querySelectorAll('.body-image').forEach(media => {
         const prev = media.previousSibling;
         if (prev && prev.nodeName === 'BR' && (!prev.previousSibling || prev.previousSibling.nodeName !== 'BR')) prev.remove();
-        const next = media.nextSibling;
-        if (next && next.nodeName === 'BR') next.remove();
       });
       box.querySelectorAll('p').forEach(node => {
-        const raw = node.textContent.trim();
-        const gm = /^SHESAYGALLERY(\d+)$/.exec(raw);
-        if (gm && galleries[+gm[1]]) { node.replaceWith(galleryElement(galleries[+gm[1]])); return; }
-        const cm = /^SHESAYCUSTOM(\d+)$/.exec(raw);
+        const cm = /^SHESAYCUSTOM(\d+)$/.exec(node.textContent.trim());
         if (cm && customs[+cm[1]] !== undefined) {
           const panel = document.createElement('div');
           panel.className = 'md-custom';
@@ -435,6 +423,41 @@
         a.textContent = `🔗 ${a.textContent.replace(/^(📁|📎|🔗)\s*/u, '')}`;
       });
       return box.innerHTML;
+    };
+    const bodyHtml = (value, depth = 0) => {
+      // Split swipe/collage gallery blocks first, mirroring styledImageBody in
+      // the app so galleries keep their exact 8px margin without adding blank
+      // lines from surrounding markers.
+      const normalized = String(value ?? '').replace(/\r\n?/g, '\n');
+      const withFootnotes = depth === 0 ? renderFootnotes(normalized) : normalized;
+      const galleryRe = /<!--images:(swipe|collage)-->\s*((?:(?:!\[[^\]]*\]\([^)\s]+\)|<!--video:[^>\s]+-->)\s*)+)<!--\/images-->/g;
+      const root = document.createElement('div');
+      let at = 0;
+      for (const m of withFootnotes.matchAll(galleryRe)) {
+        const before = withFootnotes.slice(at, m.index);
+        if (before.trim()) {
+          const span = document.createElement('div');
+          span.innerHTML = renderMarkdownChunk(before, depth);
+          while (span.firstChild) root.appendChild(span.firstChild);
+        }
+        const urls = [...m[2].matchAll(/!\[[^\]]*\]\(([^)\s]+)\)|<!--video:([^>\s]+)-->/g)]
+          .map(x => x[1] || x[2]).filter(url => /^https:\/\//i.test(url));
+        if (urls.length >= 2) {
+          root.appendChild(galleryElement({ layout: m[1], urls }));
+        } else if (m[2].trim()) {
+          const span = document.createElement('div');
+          span.innerHTML = renderMarkdownChunk(m[2], depth);
+          while (span.firstChild) root.appendChild(span.firstChild);
+        }
+        at = m.index + m[0].length;
+      }
+      const rest = withFootnotes.slice(at);
+      if (rest.trim() || !root.childNodes.length) {
+        const span = document.createElement('div');
+        span.innerHTML = renderMarkdownChunk(rest, depth);
+        while (span.firstChild) root.appendChild(span.firstChild);
+      }
+      return root.innerHTML;
     };
     const nextUrl = () => `auth.html?next=${encodeURIComponent(location.pathname + location.search)}#login`;
     function showNotice(message = '', kind = '') { notice.textContent = message; notice.className = `notice ${kind}`; }
