@@ -1,0 +1,86 @@
+/* Post body: the rules of the website post page (share.css), which follow the app. */
+.post-body { white-space: normal; }
+/* Item 355: as in the app (blockSpacing: 0), every empty line in the source
+   is one real empty line at the body's own line height, and blocks add no
+   gap of their own. Leading/repeated spaces on text lines are kept
+   (pre-wrap). */
+.post-body p { margin: 0; white-space: pre-wrap; }
+.post-body strong, .post-body b { font-weight: 700; color: #000; }
+.post-body em, .post-body i { font-style: italic; }
+.post-body del, .post-body s { text-decoration: line-through; }
+.post-body h1, .post-body h2, .post-body h3, .post-body h4, .post-body h5, .post-body h6 { margin: 0; color: #000; font-weight: 700; line-height: 1.45; letter-spacing: 0; white-space: pre-wrap; }
+.post-body h1 { font-size: 24px; }
+.post-body h2 { font-size: 22px; }
+.post-body h3 { font-size: 18px; }
+.post-body h4 { font-size: 16.5px; }
+.post-body h5 { font-size: 15.5px; }
+.post-body h6 { font-size: 15px; }
+.post-body ul, .post-body ol { margin: 0; padding-left: 24px; white-space: normal; }
+.post-body li { margin: 0; white-space: pre-wrap; }
+.post-body li > p { margin: 0; }
+.post-body li > ul, .post-body li > ol { margin: 0; }
+.post-body code { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: .88em; padding: 1px 5px; border-radius: 4px; background: #f2f2f2; color: #111111; }
+.post-body pre { margin: 6px 0; padding: 12px; border-radius: 8px; background: #f2f2f2; overflow-x: auto; line-height: 1.6; }
+.post-body pre code { padding: 0; border-radius: 0; background: none; font-size: 13.5px; white-space: pre; }
+.post-body table { border-collapse: collapse; margin: 6px 0; max-width: 100%; display: block; overflow-x: auto; font-size: 15px; }
+.post-body th, .post-body td { border: 1px solid #d0d0d5; padding: 4px 10px; text-align: left; white-space: pre-wrap; }
+.post-body th { font-weight: 700; color: #000; background: #fafafa; }
+.post-body a { color: #bb69fb; text-decoration: underline; overflow-wrap: anywhere; }
+.post-body a.cloud-link { font-weight: 700; text-decoration: none; }
+/* A `---` rule takes one body line with a 1px line in the middle, across the screen. */
+.share-post { overflow-x: clip; }
+.post-body hr { height: 1px; margin: calc((1.95em - 1px) / 2) calc(50% - 50vw); border: 0; background: #f0f2f5; }
+.post-body blockquote hr, .post-body .md-callout hr, .post-body .md-custom hr { margin-inline: 0; }
+.post-body blockquote { margin: 0; padding-left: 12px; border-left: 3px solid #f0f2f5; color: #555555; }
+.post-body .md-custom { margin: 6px 0; padding: 12px; border-radius: 8px; background: #f6f6f8; }
+.post-body .md-callout { margin: 6px 0; padding: 10px 12px; border-left: 3px solid #0969da; background: rgba(9, 105, 218, .08); }
+.post-body .md-callout-title { font-size: 15px; font-weight: 700; color: #0969da; margin-bottom: 4px; }
+.post-body .md-callout-tip { border-left-color: #1a7f37; background: rgba(26, 127, 55, .08); }
+.post-body .md-callout-tip .md-callout-title { color: #1a7f37; }
+.post-body .md-callout-important { border-left-color: #8250df; background: rgba(130, 80, 223, .08); }
+.post-body .md-callout-important .md-callout-title { color: #8250df; }
+.post-body .md-callout-warning { border-left-color: #9a6700; background: rgba(154, 103, 0, .08); }
+.post-body .md-callout-warning .md-callout-title { color: #9a6700; }
+.post-body .md-callout-caution { border-left-color: #cf222e; background: rgba(207, 34, 46, .08); }
+.post-body .md-callout-caution .md-callout-title { color: #cf222e; }
+.post-body .md-callout > :last-child, .post-body .md-custom > :last-child, .post-body blockquote > :last-child { margin-bottom: 0; }
+.post-body mark.md-mark { padding: 0 2px; border-radius: 3px; color: inherit; background: rgba(255, 224, 102, .5); }
+.post-body mark.md-mark-red { background: rgba(255, 107, 107, .4); }
+.post-body mark.md-mark-orange { background: rgba(255, 169, 77, .4); }
+.post-body mark.md-mark-green { background: rgba(105, 219, 124, .4); }
+.post-body mark.md-mark-blue { background: rgba(77, 171, 247, .4); }
+.post-body mark.md-mark-purple { background: rgba(177, 151, 252, .4); }
+.post-body mark.md-mark-brown { background: rgba(176, 137, 104, .4); }
+.post-body mark.md-mark-white { background: rgba(173, 181, 189, .2); }
+.post-body mark.md-mark-black { background: rgba(73, 80, 87, .33); }
+.post-body span.md-hashtag { color: #bb69fb; }
+.post-body { color: #1f1f1f; font-size: 16px; line-height: 1.95; overflow-wrap: anywhere; }
+.post-body .body-image { display: block; max-width: 100%; height: auto; margin: 0 auto; border-radius: 16px; }
+.post-body .body-video { width: 100%; max-height: 75vh; background: #000; }
+.gallery { margin: 8px 0; }
+.gallery-media { display: block; width: 100%; height: 100%; background: #f0f2f5; }
+.gallery-swipe { display: flex; overflow-x: auto; scroll-snap-type: x mandatory; scrollbar-width: none; aspect-ratio: 1 / 1; }
+.gallery-swipe::-webkit-scrollbar { display: none; }
+.gallery-swipe-page { flex: 0 0 100%; scroll-snap-align: center; scroll-snap-stop: always; padding: 0 2px; box-sizing: border-box; }
+.gallery-swipe-page .gallery-media { border-radius: 8px; background: transparent; }
+.gallery-swipe-page video.gallery-media { background: #000; }
+.gallery-position { display: flex; justify-content: center; gap: 6px; margin-top: 6px; font-size: 12px; color: rgba(0, 0, 0, .54); }
+.gallery-position span { width: 6px; height: 6px; border-radius: 50%; background: #f0f2f5; }
+.gallery-position span.on { background: #bb69fb; }
+.gallery-collage { display: grid; gap: 3px; padding: 1px; border: 1px solid #dcdcdc; border-radius: 8px; overflow: hidden; }
+.gallery-collage .gallery-tile:first-child { border-top-left-radius: 7px; border-bottom-left-radius: 7px; }
+.gallery-collage.n1 { grid-template-columns: 1fr; }
+.gallery-collage.n1 .gallery-tile { aspect-ratio: var(--ratio, 16 / 9); border-radius: 7px; }
+.gallery-collage.n2 { grid-template-columns: 1fr 1fr; aspect-ratio: 16 / 9; }
+.gallery-collage.n3 { grid-template-columns: 2fr 1fr; grid-template-rows: 1fr 1fr; height: 220px; }
+.gallery-collage.n3 .gallery-tile:first-child { grid-row: 1 / span 2; }
+.gallery-tile { position: relative; overflow: hidden; cursor: pointer; min-height: 0; }
+.gallery-play { position: absolute; left: 50%; top: 50%; width: 36px; height: 36px; margin: -18px 0 0 -18px; border-radius: 50%; background: rgba(0, 0, 0, .45); }
+.gallery-play::after { content: ''; position: absolute; left: 14px; top: 10px; border-style: solid; border-width: 8px 0 8px 12px; border-color: transparent transparent transparent #fff; }
+.gallery-more { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; background: rgba(0, 0, 0, .45); color: #fff; font-size: 20px; font-weight: 700; }
+.gallery-viewer { position: fixed; inset: 0; z-index: 1000; background: #000; }
+.gallery-viewer-track { display: flex; height: 100%; overflow-x: auto; scroll-snap-type: x mandatory; scrollbar-width: none; }
+.gallery-viewer-track::-webkit-scrollbar { display: none; }
+.gallery-viewer-page { flex: 0 0 100%; height: 100%; scroll-snap-align: center; scroll-snap-stop: always; display: flex; align-items: center; justify-content: center; }
+.gallery-viewer-page .gallery-media { width: 100%; height: 100%; background: #000; }
+.gallery-viewer-close { position: absolute; top: 12px; right: 12px; width: 40px; height: 40px; border: 0; border-radius: 50%; background: rgba(255, 255, 255, .15); color: #fff; font-size: 18px; cursor: pointer; }

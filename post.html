@@ -6,8 +6,8 @@
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <meta name="theme-color" content="#111111">
   <title>SheSay post</title>
-  <link rel="stylesheet" href="site.css?v=20261218c">
-  <link rel="stylesheet" href="share.css?v=20261218c">
+  <link rel="stylesheet" href="site.css?v=20261218f">
+  <link rel="stylesheet" href="share.css?v=20261218h">
 </head>
 <body class="share-page share-post">
   <main class="share-shell">
@@ -525,11 +525,22 @@
       // only, with the red mark; others (and anything still in review that
       // is not theirs) don't see it.
       applyMediaVerdicts(el);
+      // The post's comments in the web app. Signed out, the login page comes
+      // first and then opens them.
+      const signedIn = !!session && !session.user?.is_anonymous;
+      const commentsPath = `/web/#/post/${row.id}?to=comments`;
+      const commentLink = document.createElement('a');
+      commentLink.className = 'button outline comment-login';
+      commentLink.href = signedIn ? commentsPath : `auth.html?next=${encodeURIComponent(commentsPath)}#login`;
+      commentLink.textContent = signedIn ? 'Go to comments' : 'Log in to comment';
       const appLink = document.createElement('a');
       appLink.className = 'button open-app';
       appLink.href = `shesay://post?id=${encodeURIComponent(row.id)}`;
       appLink.textContent = 'Continue in SheSay';
-      el.appendChild(appLink);
+      const actions = document.createElement('div');
+      actions.className = 'share-actions';
+      actions.append(commentLink, appLink);
+      el.appendChild(actions);
       bindPurchaseButtons();
     }
     const violationMark = () => {

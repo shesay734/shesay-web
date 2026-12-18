@@ -63,7 +63,7 @@ label { display: block; margin: 14px 0 6px; font-size: 14px; font-weight: 600; }
 .gift-card { margin-top:16px; padding-top:14px; border-top:1px solid var(--line); }.gift-card-panel { margin-top:2px; }.gift-card .code-row { margin-top:4px; }
 .topup-history { margin:12px 0 0; padding:0; list-style:none; }.topup-row { display:flex; align-items:center; justify-content:space-between; gap:12px; padding:12px 0; border-top:1px solid var(--line); }.topup-row:first-child { border-top:0; }.topup-main,.topup-side { display:flex; flex-direction:column; min-width:0; }.topup-main span { font-size:12px; line-height:1.5; overflow-wrap:anywhere; }.topup-side { align-items:flex-end; flex:none; }.topup-value { font-size:16px; }
 .status-pill { margin-top:2px; padding:1px 10px; border-radius:999px; font-size:12px; font-weight:600; line-height:1.7; }.status-pill.success { background:#e3f3ec; color:#31755e; }.status-pill.pending { background:#fdf1dc; color:#8a5a00; }.status-pill.error { background:#f3f3f3; color:#111111; }.status-pill.neutral { background:#efedf0; color:#5d5560; }.history-more { width:100%; margin-top:8px; }
-@media (max-width: 560px) { .site-shell, .wallet-shell { width: min(100% - 26px, 720px); padding-top: 8px; }.site-nav { gap: 10px; }.home-header { margin:0 0 14px; min-height:50px; padding:0 13px; border-radius:14px; }.hero { min-height:248px; gap:14px; padding:38px 24px; border-radius:22px; }.hero h1 { font-size:38px; }.hero .tagline { font-size:15px; }.hero-icon { width:70px; height:70px; border-radius:18px; }.home-intro,.home-section { padding:18px; border-radius:17px; }.feature { padding:16px; }.legal-grid { grid-template-columns:1fr; }.legal-card { min-height:0; }.topup-amounts { grid-template-columns:1fr 1fr; }.wallet-balance { flex-direction:column; }.amount { font-size:34px; }.code-row { display: grid; grid-template-columns: 1fr; }.code-row .button { width: 100%; } }
+@media (max-width: 560px) { .site-shell, .wallet-shell { width: min(100% - 26px, 720px); padding-top: 8px; }.site-nav { gap: 10px; }.home-header { margin:0 0 14px; min-height:50px; padding:0 13px; border-radius:14px; }.hero { min-height:248px; gap:14px; padding:38px 24px; border-radius:22px; }.hero h1 { font-size:38px; }.hero .tagline { font-size:15px; }.hero-icon { width:70px; height:70px; border-radius:18px; }.home-intro,.home-section { padding:18px; border-radius:17px; }.feature { padding:16px; }.legal-grid { grid-template-columns:1fr; }.legal-card { min-height:0; }.topup-amounts { grid-template-columns:1fr 1fr; }.wallet-balance { flex-direction:column; }.amount { font-size:34px; }}
 
 /* Company homepage */
 .corporate-page { background:#fff; color:#111111; }
@@ -488,3 +488,5 @@ button.button, a.button {
 
 /* A link's underline takes the link's own text colour (also on hover). */
 a, a:hover, a:focus-visible { text-decoration-color: currentColor; }
+
+.auth-google { width:100%; min-height:42px; margin-top:12px; gap:10px; }

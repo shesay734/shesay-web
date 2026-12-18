@@ -27,7 +27,7 @@
       <span class="account-nav-chevron" aria-hidden="true">⌄</span>
     </button>
     <div class="account-nav-dropdown" id="account-nav-dropdown" hidden>
-      <a href="wallet.html" role="menuitem">Home</a>
+      <a href="/web/" role="menuitem">Home</a>
       <button type="button" role="menuitem" class="account-nav-signout">Sign out</button>
     </div>`;
   // Right after the Join / Log In button, before the language menu.
@@ -120,7 +120,7 @@
     if (guestLink) guestLink.hidden = true;
     account.hidden = false;
     footerJoinLinks.forEach(link => {
-      link.href = 'wallet.html';
+      link.href = '/web/';
       link.textContent = 'Home';
     });
   }

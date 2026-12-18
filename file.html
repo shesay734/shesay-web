@@ -8,8 +8,8 @@
   <meta name="robots" content="noindex">
   <title>SheSay · Shared files</title>
   <meta name="theme-color" content="#f9f9f9">
-  <link rel="stylesheet" href="site.css">
-  <link rel="stylesheet" href="share.css">
+  <link rel="stylesheet" href="site.css?v=20261218f">
+  <link rel="stylesheet" href="share.css?v=20261218h">
   <style>
     /* Item 212 (2026-12-11): shared files are not nested in a card or a
        framed box, so the file uses the page's full width. */
@@ -34,8 +34,7 @@
     .share-files .empty { padding: 28px 0; color: var(--muted); text-align: center; }
     .viewer { margin-top: 18px; }
     .viewer h1 { font-size: clamp(20px, 3.4vw, 28px); margin: 0 0 16px; }
-    .viewer .actions { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 20px; }
-    .viewer .actions a, .viewer .actions button { flex: 1; min-width: 140px; display: flex; align-items: center; justify-content: center; }
+    .viewer .save-note { min-height: 20px; margin: 10px 0 0; color: var(--muted); font-size: 13px; text-align: center; }
     .viewer .back { margin: 0 0 14px; padding: 0; border: 0; background: none; color: #111; font: inherit; font-size: 13px; cursor: pointer; }
     .preview { overflow: auto; max-height: 75vh; }
     .preview img { display: block; max-width: 100%; height: auto; margin: auto; }
@@ -72,14 +71,15 @@
           <button id="back" class="back" type="button">← Back</button>
           <h1 id="fileName"></h1>
           <div id="preview" class="preview"></div>
-          <div class="actions">
+          <div class="actions share-actions">
+            <button id="saveCloud" class="button outline" type="button">Save to Cloud Service</button>
             <a id="download" class="open" href="#" download>Download</a>
           </div>
+          <p id="saveNote" class="save-note" role="status" aria-live="polite"></p>
         </div>
       </div>
     </section>
     <div id="status" class="status" role="status" aria-live="polite">Loading files…</div>
-    <aside class="share-discover" aria-label="Discover SheSay"><img src="app-icon.png" alt="" width="44" height="44"><div><strong>Save these files to your Cloud Storage.</strong><p>Open the link in the SheSay app to save files to your own storage.</p></div><a href="app.html">Get the app <span aria-hidden="true">↗</span></a></aside>
     <footer class="share-footer"><span>Shared on SheSay</span><nav aria-label="Footer"><a href="help-feedback.html">Help</a><a href="privacy-policy.html">Privacy</a><a href="terms-of-service.html">Terms</a></nav></footer>
   </main>
   <script src="i18n.js"></script>
@@ -108,14 +108,42 @@
 
     // Signed in on this website, the owner also sees the files only they may
     // see. Everyone else loads the page without the sign-in library.
+    let client = null, session = null;
     async function signedInHeaders() {
       try {
         if (!localStorage.getItem('sb-api-auth-token')) return {};
         await loadScript('vendor/supabase-js-2.120.0.js');
-        const { data } = await supabase.createClient(SheSay.url, SheSay.key).auth.getSession();
-        return data.session ? { Authorization: 'Bearer ' + data.session.access_token } : {};
+        client ||= supabase.createClient(SheSay.url, SheSay.key);
+        const { data } = await client.auth.getSession();
+        session = data.session && !data.session.user?.is_anonymous ? data.session : null;
+        return session ? { Authorization: 'Bearer ' + session.access_token } : {};
       } catch (_) { return {}; }
     }
+
+    // Save to Cloud Service (the app's Save to my Cloud Service): the file
+    // goes into the member's Shared Files folder. Signed out, the login page
+    // comes first and the save finishes on the way back. Greyed for the
+    // owner's own file and for a file past its "Valid until" day.
+    let current = null;
+    const saveButton = $('saveCloud'), saveNote = $('saveNote');
+    function updateSave(file) {
+      const mine = !!session && share?.owner?.id === session.user.id;
+      saveButton.disabled = mine || !safeUrl(file.url);
+      saveNote.textContent = '';
+    }
+    async function saveToCloud(file) {
+      if (!session) {
+        const back = new URL(location.href);
+        back.searchParams.set('save', file.id);
+        location.href = 'auth.html?next=' + encodeURIComponent(back.pathname + back.search) + '#login';
+        return;
+      }
+      saveButton.disabled = true; saveNote.textContent = '';
+      const { error } = await client.rpc('save_shared_cloud_file', { p_token: token, p_file_id: file.id });
+      updateSave(file);
+      saveNote.textContent = error ? (error.message || 'Could not save. Please try again.') : 'Saved to Shared Files';
+    }
+    saveButton.onclick = () => current && saveToCloud(current);
 
     // Downloads with the purple bar at the top following the progress.
     async function fetchBytes(url) {
@@ -184,6 +212,7 @@
       $('list').classList.add('hidden'); $('viewer').classList.remove('hidden');
       $('back').classList.toggle('hidden', !listMode);
       $('fileName').textContent = nameOf(file);
+      current = file; updateSave(file);
       const dl = safeUrl(file.download_url); $('download').href = dl || '#';
       const box = $('preview'); box.replaceChildren();
       const url = safeUrl(file.url);
@@ -256,7 +285,12 @@
           card.classList.remove('hidden'); status.classList.add('hidden');
           const single = !(data.root_folder_ids || []).length && (data.files || []).length === 1;
           listMode = !single;
-          if (single) openFile(data.files[0]); else renderList();
+          // Back from the login page after tapping Save to Cloud Service.
+          const params = new URLSearchParams(location.search);
+          const pending = (data.files || []).find(f => f.id === params.get('save'));
+          if (params.has('save')) { params.delete('save'); history.replaceState(null, '', location.pathname + '?' + params); }
+          if (pending) { openFile(pending); if (session) saveToCloud(pending); }
+          else if (single) openFile(data.files[0]); else renderList();
         })
         .catch(() => { status.textContent = 'This link does not exist or was removed'; });
     }

@@ -1,0 +1,116 @@
+import { useEffect, useRef, useState } from 'preact/hooks';
+import { t, lang } from '../i18n.js';
+import { sb, session, loginUrl } from '../sb.js';
+import { Avatar } from '../components/Avatar.jsx';
+import { PostCard } from '../components/PostCard.jsx';
+import { Icon } from '../icons.jsx';
+import { loadVerdicts, currentUrl } from '../media.js';
+import { listImageUrls } from '../format.js';
+
+// l10n: report daily publication
+const TABS = [['report', 'report'], ['daily', 'daily'], ['publication', 'publication']];
+const PAGE = 12;
+
+// author_profile_page.dart: header, then Report / Daily / Publication, each
+// a page at a time from get_author_profile_page.
+export default function Profile({ id }) {
+  const [header, setHeader] = useState(null);
+  const [tab, setTab] = useState('report');
+  const [lists, setLists] = useState({});
+  const [failed, setFailed] = useState(false);
+  const [following, setFollowing] = useState(false);
+  const [copied, setCopied] = useState(false);
+  const loading = useRef({});
+  const sentinel = useRef(null);
+  const uid = session()?.user?.id || null;
+
+  async function load(type, first = false) {
+    const cur = lists[type] || { rows: [], offset: 0, more: true };
+    if (loading.current[type] || (!cur.more && !first)) return;
+    loading.current[type] = true;
+    const { data, error } = await sb.rpc('get_author_profile_page', {
+      target_author_id: id, p_post_type: type, p_offset: first ? 0 : cur.offset, p_limit: PAGE,
+      p_locale: lang, p_include_header: first && !header,
+    });
+    loading.current[type] = false;
+    if (error || !data) { if (!header) setFailed(true); setLists(l => ({ ...l, [type]: { ...cur, more: false, failed: true } })); return; }
+    if (data.profile && !header) { setHeader(data); setFollowing(data.is_following === true); }
+    const rows = [];
+    for (const item of data.posts || []) {
+      const row = item?.row;
+      if (!row) continue;
+      if (type === 'publication' && row.status && row.status !== 'listed') continue;
+      if (type !== 'publication' && (row.publication_id || row.parent_content_type === 'publication')) continue;
+      rows.push({ ...row, __is_liked: !!uid && item.is_liked === true, __is_tracked: !!uid && item.is_tracked === true });
+    }
+    loadVerdicts(rows.flatMap(listImageUrls));
+    setLists(l => {
+      const prev = first ? [] : (l[type]?.rows || []);
+      return { ...l, [type]: { rows: [...prev, ...rows], offset: (first ? 0 : cur.offset) + (data.candidate_count || rows.length), more: data.has_more === true } };
+    });
+  }
+
+  useEffect(() => { setHeader(null); setLists({}); load('report', true); }, [id]);
+  useEffect(() => { if (header && !lists[tab]) load(tab, true); }, [tab, header]);
+  useEffect(() => {
+    const node = sentinel.current;
+    if (!node) return;
+    const io = new IntersectionObserver(es => es[0].isIntersecting && load(tab), { rootMargin: '300px' });
+    io.observe(node);
+    return () => io.disconnect();
+  }, [tab, lists[tab]?.rows.length]);
+
+  async function follow() {
+    if (!uid) { location.href = loginUrl(); return; }
+    const was = following;
+    setFollowing(!was);
+    const q = sb.from('follows');
+    const { error } = was ? await q.delete().eq('follower_id', uid).eq('author_id', id) : await q.insert({ follower_id: uid, author_id: id });
+    if (error && error.code !== '23505') setFollowing(was);
+  }
+
+  if (failed) return <p class="empty">{t('loadFailed')}</p>;
+  if (!header) return <div class="page-loading"><span class="spinner" /></div>;
+  const p = header.profile || {};
+  const list = lists[tab];
+  return (
+    <div class="page profile-page">
+      <header class="profile-head">
+        <Avatar url={p.avatar_url} size={84} border />
+        <div class="profile-who">
+          <div class="profile-name">
+            {p.nickname || t('anonymousAuthor')}
+            <button class="icon-btn" aria-label="Copy" onClick={() => { navigator.clipboard?.writeText(p.nickname || ''); setCopied(true); setTimeout(() => setCopied(false), 1500); }}>
+              <Icon name={copied ? 'check' : 'copy'} size={17} color="#757575" />
+            </button>
+          </div>
+          <div class="profile-followers">{t('followerCount', { count: header.follower_count || 0 })}</div>
+        </div>
+        {id !== uid && <button class={`follow-btn${following ? ' on' : ''}`} onClick={follow}>{following ? t('followed') : t('follow')}</button>}
+      </header>
+      <p class="profile-bio">{p.bio || t('authorNoBio')}</p>
+      <nav class="tabs">
+        {TABS.map(([k, label]) => <button key={k} class={tab === k ? 'on' : ''} onClick={() => setTab(k)}>{t(label)}</button>)}
+      </nav>
+      {!list && <div class="page-loading"><span class="spinner" /></div>}
+      {list && list.rows.length === 0 && <p class="empty">{list.failed ? t('loadFailed') : t('noContent')}</p>}
+      {list && list.rows.map((row, i) => (
+        <div class={`feed-row${i === list.rows.length - 1 ? ' last' : ''}`} key={row.id}>
+          {tab === 'publication' ? <PublicationRow row={row} /> : <PostCard post={{ ...row, author_nickname: p.nickname, author_avatar_url: p.avatar_url, author_role: p.role }} />}
+        </div>
+      ))}
+      <div ref={sentinel} class="feed-end">{list?.more && <span class="spinner small" />}</div>
+    </div>
+  );
+}
+
+// A publication opens the website's publication page.
+function PublicationRow({ row }) {
+  const cover = row.cover_image_url && !row.cover_image_deleted ? currentUrl(row.cover_image_url) : null;
+  return (
+    <a class="pub-row" href={`/publication.html?id=${encodeURIComponent(row.id)}`}>
+      {cover ? <img src={cover} alt="" loading="lazy" /> : <span class="pub-cover-empty" />}
+      <span class="pub-info"><strong>{row.title || t('noTitle')}</strong>{row.summary && <span>{row.summary}</span>}</span>
+    </a>
+  );
+}
