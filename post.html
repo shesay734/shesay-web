@@ -6,8 +6,8 @@
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <meta name="theme-color" content="#111111">
   <title>SheSay post</title>
-  <link rel="stylesheet" href="site.css">
-  <link rel="stylesheet" href="share.css">
+  <link rel="stylesheet" href="site.css?v=20261218">
+  <link rel="stylesheet" href="share.css?v=20261218">
 </head>
 <body class="share-page share-post">
   <main class="share-shell">
@@ -163,7 +163,125 @@
       root.dataset.urls = JSON.stringify(urls);
       return root;
     };
-    const bodyHtml = value => {
+    const SUPERSCRIPTS = '⁰¹²³⁴⁵⁶⁷⁸⁹';
+    const superscriptNumber = n => String(n).split('').map(d => SUPERSCRIPTS[Number(d)]).join('');
+    const renderFootnotes = source => {
+      if (!source.includes('[^')) return source;
+      const fenceRe = /^\s{0,3}(```|~~~)/;
+      const defRe = /^\s{0,3}\[\^([^\]\s]+)\]:[ \t]*(.*)$/;
+      const refRe = /`[^`\n]*`|\[\^([^\]\s]+)\]/g;
+      const defs = new Map();
+      const body = [];
+      let inFence = false, open = null;
+      for (const line of source.split('\n')) {
+        if (fenceRe.test(line)) inFence = !inFence;
+        const def = inFence ? null : defRe.exec(line);
+        if (def) { open = def[1]; defs.set(open, [def[2]]); continue; }
+        if (open !== null && /^( {2,}|\t)\S/.test(line)) { defs.get(open).push(line.trim()); continue; }
+        open = null;
+        body.push(line);
+      }
+      const numbers = new Map();
+      inFence = false;
+      for (let i = 0; i < body.length; i++) {
+        if (fenceRe.test(body[i])) inFence = !inFence;
+        if (inFence) continue;
+        body[i] = body[i].replace(refRe, (full, id) => {
+          if (!id) return full;
+          if (!numbers.has(id)) numbers.set(id, numbers.size + 1);
+          return superscriptNumber(numbers.get(id));
+        });
+      }
+      if (!defs.size) return body.join('\n');
+      for (const id of defs.keys()) if (!numbers.has(id)) numbers.set(id, numbers.size + 1);
+      const ordered = [...defs.keys()].sort((a, b) => numbers.get(a) - numbers.get(b));
+      while (body.length && body[body.length - 1].trim() === '') body.pop();
+      const tail = [];
+      for (const id of ordered) tail.push(`${superscriptNumber(numbers.get(id))} ${defs.get(id).join(' ').trim()}`, '');
+      return [...body, '', '---', ...tail].join('\n').trimEnd();
+    };
+    const HIGHLIGHT_CLASSES = {
+      '🔴': 'md-mark-red', '🟠': 'md-mark-orange', '🟢': 'md-mark-green',
+      '🔵': 'md-mark-blue', '🟣': 'md-mark-purple', '🟤': 'md-mark-brown',
+      '⚪': 'md-mark-white', '⚫': 'md-mark-black',
+    };
+    const CALLOUT_GROUPS = {
+      tip: 'tip', success: 'tip', check: 'tip', done: 'tip',
+      important: 'important', example: 'important',
+      warning: 'warning', question: 'warning', help: 'warning',
+      caution: 'caution', danger: 'caution', error: 'caution', bug: 'caution',
+    };
+    const enhanceInlineTextNodes = root => {
+      const highlightRe = /==(?:(🔴|🟠|🟡|🟢|🔵|🟣|🟤|⚪|⚫)[ \t]*)?(?=[^\s=])(.+?)(?<=[^\s=])==/gu;
+      const hashtagRe = /(?<![A-Za-z0-9_#＃&/\\])[#＃]([\p{L}\p{N}\p{M}_]+(?:-[\p{L}\p{N}\p{M}_]+)*)/gu;
+      const allDigitsRe = /^[0-9_\-]+$/;
+      const applyPattern = (regex, buildNode, shouldSkipMatch) => {
+        const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
+        const nodes = [];
+        for (let n = walker.nextNode(); n; n = walker.nextNode()) {
+          const p = n.parentElement;
+          if (!p || p.closest('code,pre,a,script,style,mark')) continue;
+          nodes.push(n);
+        }
+        for (const node of nodes) {
+          const text = node.data;
+          regex.lastIndex = 0;
+          let last = 0, changed = false;
+          const frag = document.createDocumentFragment();
+          for (const m of text.matchAll(regex)) {
+            if (shouldSkipMatch && shouldSkipMatch(m)) continue;
+            if (m.index > last) frag.appendChild(document.createTextNode(text.slice(last, m.index)));
+            frag.appendChild(buildNode(m));
+            last = m.index + m[0].length;
+            changed = true;
+          }
+          if (!changed) continue;
+          if (last < text.length) frag.appendChild(document.createTextNode(text.slice(last)));
+          node.replaceWith(frag);
+        }
+      };
+      applyPattern(highlightRe, m => {
+        const mark = document.createElement('mark');
+        mark.className = HIGHLIGHT_CLASSES[m[1]] ? `md-mark ${HIGHLIGHT_CLASSES[m[1]]}` : 'md-mark';
+        mark.textContent = m[2];
+        return mark;
+      });
+      applyPattern(hashtagRe, m => {
+        const span = document.createElement('span');
+        span.className = 'md-hashtag';
+        span.textContent = m[0];
+        return span;
+      }, m => allDigitsRe.test(m[1]));
+    };
+    const enhanceCallouts = root => {
+      const headerRe = /^\s*\[!([A-Za-z]+)\][+-]?[ \t]*(.*)$/;
+      root.querySelectorAll('blockquote').forEach(bq => {
+        const firstP = bq.firstElementChild;
+        if (!firstP || firstP.tagName !== 'P') return;
+        const firstNode = firstP.firstChild;
+        if (!firstNode || firstNode.nodeType !== Node.TEXT_NODE) return;
+        const m = headerRe.exec(firstNode.data);
+        if (!m) return;
+        const type = m[1].toLowerCase();
+        const group = CALLOUT_GROUPS[type] || 'note';
+        const titleText = m[2].trim() || (type[0].toUpperCase() + type.slice(1));
+        const callout = document.createElement('div');
+        callout.className = group === 'note' ? 'md-callout' : `md-callout md-callout-${group}`;
+        const title = document.createElement('div');
+        title.className = 'md-callout-title';
+        title.textContent = titleText;
+        callout.appendChild(title);
+        const next = firstNode.nextSibling;
+        firstNode.remove();
+        if (next && next.nodeName === 'BR') next.remove();
+        if (!firstP.childNodes.length || (firstP.childNodes.length === 1 && firstP.firstChild.nodeType === Node.TEXT_NODE && firstP.firstChild.data === '')) {
+          firstP.remove();
+        }
+        while (bq.firstChild) callout.appendChild(bq.firstChild);
+        bq.replaceWith(callout);
+      });
+    };
+    const bodyHtml = (value, depth = 0) => {
       // A run of empty lines keeps one real empty line (lists, quotes and
       // headings end there); each further one is a visible empty line. A plain
       // line right under a list item starts a new paragraph (same as the app).
@@ -172,7 +290,10 @@
       // Item 269: swipe / collage blocks are laid out as in the app; each
       // becomes a placeholder line here and a gallery after sanitizing.
       const galleries = [];
-      const lines = String(value ?? '')
+      const customs = [];
+      const normalized = String(value ?? '').replace(/\r\n?/g, '\n');
+      const withFootnotes = depth === 0 ? renderFootnotes(normalized) : normalized;
+      const rawLines = withFootnotes
         .replace(/\n{0,2}<!--images:(swipe|collage)-->\s*((?:(?:!\[[^\]]*\]\([^)\s]+\)|<!--video:[^>\s]+-->)\s*)+)<!--\/images-->\n{0,2}/g, (_, layout, inner) => {
           const urls = [...inner.matchAll(/!\[[^\]]*\]\(([^)\s]+)\)|<!--video:([^>\s]+)-->/g)]
             .map(m => m[1] || m[2]).filter(url => /^https:\/\//i.test(url));
@@ -182,11 +303,52 @@
         })
         .replace(/<!--video:(https:\/\/[^>\s]+)-->/g, '![]($1)')
         .replace(/<!--[\s\S]*?-->/g, '').split('\n');
+      const fenceRe = /^\s{0,3}(```|~~~)/;
+      const lines = [];
+      let inFence = false;
+      for (let i = 0; i < rawLines.length; i++) {
+        const line = rawLines[i];
+        if (fenceRe.test(line)) { inFence = !inFence; lines.push(line); continue; }
+        if (!inFence && depth < 4 && /^\s*%{2,}/.test(line)) {
+          const trimmed = line.trim();
+          const marker = /^%{2,}/.exec(trimmed)[0];
+          const rest = trimmed.slice(marker.length);
+          const inlineEnd = /%{2,}\s*$/.exec(rest);
+          const pushCustom = (bodyText, endIdx) => {
+            customs.push(bodyText);
+            if (lines.length && lines[lines.length - 1].trim() !== '') lines.push('');
+            lines.push(`SHESAYCUSTOM${customs.length - 1}`);
+            if (endIdx + 1 < rawLines.length && rawLines[endIdx + 1].trim() !== '') lines.push('');
+          };
+          if (inlineEnd && inlineEnd.index > 0) {
+            pushCustom(rest.slice(0, inlineEnd.index).trim(), i);
+            continue;
+          }
+          const blockBody = rest.trim() ? [rest] : [];
+          let closedAt = -1;
+          for (let j = i + 1; j < rawLines.length; j++) {
+            const endMatch = /%{2,}$/.exec(rawLines[j].trimEnd());
+            if (endMatch) {
+              const before = rawLines[j].trimEnd().slice(0, endMatch.index);
+              if (before.trim()) blockBody.push(before);
+              closedAt = j;
+              break;
+            }
+            blockBody.push(rawLines[j]);
+          }
+          if (closedAt >= 0) {
+            pushCustom(blockBody.join('\n'), closedAt);
+            i = closedAt;
+            continue;
+          }
+        }
+        lines.push(line);
+      }
       const listItem = /^\s{0,3}([-*+]|\d{1,9}[.)])\s/;
       const out = [];
       let fence = false, blanks = 0, afterList = false;
       for (const line of lines) {
-        const isFence = /^\s{0,3}(```|~~~)/.test(line);
+        const isFence = fenceRe.test(line);
         if (!fence && line.trim() === '') { blanks++; continue; }
         if (blanks > 0) {
           if (out.length) {
@@ -212,14 +374,25 @@
         out.push(line);
       }
       const kept = out.join('\n');
-      const html = window.marked
+      const rawHtml = window.marked
         ? marked.parse(kept.replace(/^( {0,3}>.*)\n(?! {0,3}>|\s*$)/gm, '$1\n\n'), { breaks: true, gfm: true })
         : escapeHtml(kept).replace(/\n/g, '<br>');
+      const html = rawHtml
+        .replace(/<li><input checked="" disabled="" type="checkbox">/g, '<li>☑')
+        .replace(/<li><input disabled="" type="checkbox">/g, '<li>☐');
       const clean = window.DOMPurify
         ? DOMPurify.sanitize(html, { ALLOWED_URI_REGEXP: /^(?:https:|#)/i })
         : escapeHtml(kept);
       const box = document.createElement('div');
       box.innerHTML = clean;
+      // Drop structural newline-only text nodes directly inside <li> so
+      // `li { white-space: pre-wrap; }` keeps leading spaces without adding
+      // extra blank lines around nested lists or loose-list paragraphs.
+      box.querySelectorAll('li').forEach(li => {
+        for (const child of [...li.childNodes]) {
+          if (child.nodeType === Node.TEXT_NODE && /^[ \t]*\n[ \t\n]*$/.test(child.data)) child.remove();
+        }
+      });
       box.querySelectorAll('img').forEach(img => { img.className = 'body-image'; img.loading = 'lazy'; img.alt = ''; });
       box.querySelectorAll('img[src]').forEach(img => {
         if (!/\.(mp4|m4v|mov|webm)(\?|#|$)/i.test(img.getAttribute('src'))) return;
@@ -232,9 +405,19 @@
         img.replaceWith(video);
       });
       box.querySelectorAll('p').forEach(node => {
-        const m = /^SHESAYGALLERY(\d+)$/.exec(node.textContent.trim());
-        if (m && galleries[+m[1]]) node.replaceWith(galleryElement(galleries[+m[1]]));
+        const raw = node.textContent.trim();
+        const gm = /^SHESAYGALLERY(\d+)$/.exec(raw);
+        if (gm && galleries[+gm[1]]) { node.replaceWith(galleryElement(galleries[+gm[1]])); return; }
+        const cm = /^SHESAYCUSTOM(\d+)$/.exec(raw);
+        if (cm && customs[+cm[1]] !== undefined) {
+          const panel = document.createElement('div');
+          panel.className = 'md-custom';
+          panel.innerHTML = bodyHtml(customs[+cm[1]], depth + 1);
+          node.replaceWith(panel);
+        }
       });
+      enhanceCallouts(box);
+      enhanceInlineTextNodes(box);
       box.querySelectorAll('a[href]').forEach(a => { a.rel = 'noopener'; });
       // Cloud Service links look as in the app (🔗 name, bold purple) and open
       // that file's share page.
@@ -283,16 +466,16 @@
       document.title = `${row.title || 'Post'} · SheSay`;
       let html = `<p class="eyebrow">SHARED STORY</p><div class="meta share-author">${escapeHtml(row.author_name || 'SheSay user')}</div>${row.title ? `<h1>${escapeHtml(row.title)}</h1>` : ''}`;
       if (row.locked) {
-        if (row.content) html += `<div class="body">${bodyHtml(row.content)}</div>`;
+        if (row.content) html += `<div class="body" data-no-translate>${bodyHtml(row.content)}</div>`;
         html += gateHtml(row.scope, row.price, row.group_code, row.id);
       } else {
-        html += `<div class="body">${bodyHtml(row.content)}</div>`;
+        html += `<div class="body" data-no-translate>${bodyHtml(row.content)}</div>`;
         const updates = Array.isArray(row.updates) ? row.updates : [];
         if (updates.length) {
           html += '<section class="updates"><h2>Later updates</h2>';
           for (const update of updates) {
             html += `<div class="update"><div class="meta">${new Date(update.created_at).toLocaleString()}</div>`;
-            html += update.locked ? gateHtml(update.scope, update.price, null, update.id) : `<div class="body">${bodyHtml(update.content)}</div>`;
+            html += update.locked ? gateHtml(update.scope, update.price, null, update.id) : `<div class="body" data-no-translate>${bodyHtml(update.content)}</div>`;
             html += '</div>';
           }
           html += '</section>';

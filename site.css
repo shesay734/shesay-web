@@ -5,14 +5,18 @@
 @font-face { font-family:"SheSay CJK"; font-weight:100 500;
   src: local("Noto Sans CJK SC"), local("NotoSansCJKsc-Regular"), local("Noto Sans CJK JP"), local("NotoSansCJKjp-Regular"),
        local("PingFang SC Regular"), local("PingFangSC-Regular"), local("Hiragino Sans GB W3"),
-       local("Microsoft YaHei"), local("MicrosoftYaHei"), local("Source Han Sans SC Regular");
+       local("Microsoft YaHei"), local("MicrosoftYaHei"), local("微软雅黑"), local("Source Han Sans SC Regular");
   ascent-override:88%; descent-override:12%; line-gap-override:0%; }
+/* Only real bold/semibold CJK faces belong in 600-900. Listing Regular CJK
+   faces here tells Chrome/Android that the Regular font already satisfies
+   bold and disables synthetic emboldening. Leaving them out lets Android
+   fall back to the 100-500 face and genuinely synthesize bold. */
 @font-face { font-family:"SheSay CJK"; font-weight:600 900;
   src: local("Noto Sans CJK SC Bold"), local("NotoSansCJKsc-Bold"), local("Noto Sans CJK JP Bold"), local("NotoSansCJKjp-Bold"),
-       local("PingFang SC Semibold"), local("PingFangSC-Semibold"), local("Hiragino Sans GB W6"),
-       local("Microsoft YaHei Bold"), local("MicrosoftYaHei-Bold"), local("Source Han Sans SC Bold"),
-       /* Android ships one CJK face; the browser emboldens it. */
-       local("Noto Sans CJK SC"), local("NotoSansCJKsc-Regular"), local("Noto Sans CJK JP"), local("NotoSansCJKjp-Regular");
+       local("PingFang SC Semibold"), local("PingFangSC-Semibold"), local("PingFang SC Bold"), local("PingFangSC-Bold"),
+       local("Hiragino Sans GB W6"),
+       local("Microsoft YaHei Bold"), local("MicrosoftYaHei-Bold"), local("微软雅黑 Bold"),
+       local("Source Han Sans SC Bold");
   ascent-override:88%; descent-override:12%; line-gap-override:0%; }
 :root { --app-purple: #111111; --ink: #111; --muted: #666; --line: #e0e0e0; --soft: #f5f5f7; }
 .shared-login { position: sticky; top: 12px; z-index: 10; }

@@ -25,15 +25,59 @@
 /* Shared posts sit on the page itself, not in a card. */
 .shared-post { padding: 0; border: 0; background: none; box-shadow: none; }
 .share-page .shared-post .body { white-space: normal; }
-.share-page .shared-post .body p { margin: 0 0 12px; }
-.share-page .shared-post .body h1, .share-page .shared-post .body h2, .share-page .shared-post .body h3 { margin: 18px 0 10px; font-size: 18px; line-height: 1.5; letter-spacing: 0; }
+/* Keep leading and repeated spaces on text lines, matching the app's RichText
+   rendering, while structural newlines between HTML blocks stay collapsed. */
+.share-page .shared-post .body p { margin: 0 0 12px; white-space: pre-wrap; }
+.share-page .shared-post .body strong, .share-page .shared-post .body b { font-weight: 700; color: var(--ink); }
+.share-page .shared-post .body em, .share-page .shared-post .body i { font-style: italic; }
+.share-page .shared-post .body del, .share-page .shared-post .body s { text-decoration: line-through; }
+.share-page .shared-post .body h1, .share-page .shared-post .body h2, .share-page .shared-post .body h3, .share-page .shared-post .body h4, .share-page .shared-post .body h5, .share-page .shared-post .body h6 { margin: 18px 0 10px; color: var(--ink); font-weight: 700; line-height: 1.45; letter-spacing: 0; white-space: pre-wrap; }
+.share-page .shared-post .body h1 { font-size: 24px; }
+.share-page .shared-post .body h2 { font-size: 22px; }
+.share-page .shared-post .body h3 { font-size: 18px; }
+.share-page .shared-post .body h4 { font-size: 16.5px; }
+.share-page .shared-post .body h5 { font-size: 15.5px; }
+.share-page .shared-post .body h6 { font-size: 15px; }
+.share-page .shared-post .body ul, .share-page .shared-post .body ol { margin: 0 0 12px; padding-left: 24px; white-space: normal; }
+.share-page .shared-post .body li { margin: 2px 0; white-space: pre-wrap; }
+.share-page .shared-post .body li > p { margin: 0 0 6px; }
+.share-page .shared-post .body li > p:last-child { margin-bottom: 0; }
+.share-page .shared-post .body li > ul, .share-page .shared-post .body li > ol { margin: 4px 0 0; }
+.share-page .shared-post .body code { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: .88em; padding: 1px 5px; border-radius: 4px; background: #f2f2f2; color: #111111; }
+.share-page .shared-post .body pre { margin: 12px 0; padding: 12px; border-radius: 8px; background: #f2f2f2; overflow-x: auto; line-height: 1.6; }
+.share-page .shared-post .body pre code { padding: 0; border-radius: 0; background: none; font-size: 13.5px; white-space: pre; }
+.share-page .shared-post .body table { border-collapse: collapse; margin: 12px 0; max-width: 100%; display: block; overflow-x: auto; font-size: 15px; }
+.share-page .shared-post .body th, .share-page .shared-post .body td { border: 1px solid #d0d0d5; padding: 4px 10px; text-align: left; white-space: pre-wrap; }
+.share-page .shared-post .body th { font-weight: 700; color: var(--ink); background: #fafafa; }
 .share-page .shared-post .body a { color: #bb69fb; text-decoration: underline; overflow-wrap: anywhere; }
 .share-page .shared-post .body a.cloud-link { font-weight: 700; text-decoration: none; }
 /* A `---` rule runs across the whole screen, in the grey of the app's Home button. */
 .share-post { overflow-x: clip; }
 .share-page .shared-post .body hr { height: 1px; margin: 12px calc(50% - 50vw); border: 0; background: #f0f2f5; }
-.share-page .shared-post .body blockquote hr { margin-inline: 0; }
+.share-page .shared-post .body blockquote hr, .share-page .shared-post .body .md-callout hr, .share-page .shared-post .body .md-custom hr { margin-inline: 0; }
 .share-page .shared-post .body blockquote { margin: 12px 0; padding-left: 12px; border-left: 3px solid #f0f2f5; color: #555555; }
+.share-page .shared-post .body .md-custom { margin: 12px 0; padding: 12px; border-radius: 8px; background: #f6f6f8; }
+.share-page .shared-post .body .md-callout { margin: 12px 0; padding: 10px 12px; border-left: 3px solid #0969da; background: rgba(9, 105, 218, .08); }
+.share-page .shared-post .body .md-callout-title { font-size: 15px; font-weight: 700; color: #0969da; margin-bottom: 4px; }
+.share-page .shared-post .body .md-callout-tip { border-left-color: #1a7f37; background: rgba(26, 127, 55, .08); }
+.share-page .shared-post .body .md-callout-tip .md-callout-title { color: #1a7f37; }
+.share-page .shared-post .body .md-callout-important { border-left-color: #8250df; background: rgba(130, 80, 223, .08); }
+.share-page .shared-post .body .md-callout-important .md-callout-title { color: #8250df; }
+.share-page .shared-post .body .md-callout-warning { border-left-color: #9a6700; background: rgba(154, 103, 0, .08); }
+.share-page .shared-post .body .md-callout-warning .md-callout-title { color: #9a6700; }
+.share-page .shared-post .body .md-callout-caution { border-left-color: #cf222e; background: rgba(207, 34, 46, .08); }
+.share-page .shared-post .body .md-callout-caution .md-callout-title { color: #cf222e; }
+.share-page .shared-post .body .md-callout > :last-child, .share-page .shared-post .body .md-custom > :last-child, .share-page .shared-post .body blockquote > :last-child { margin-bottom: 0; }
+.share-page .shared-post .body mark.md-mark { padding: 0 2px; border-radius: 3px; color: inherit; background: rgba(255, 224, 102, .5); }
+.share-page .shared-post .body mark.md-mark-red { background: rgba(255, 107, 107, .4); }
+.share-page .shared-post .body mark.md-mark-orange { background: rgba(255, 169, 77, .4); }
+.share-page .shared-post .body mark.md-mark-green { background: rgba(105, 219, 124, .4); }
+.share-page .shared-post .body mark.md-mark-blue { background: rgba(77, 171, 247, .4); }
+.share-page .shared-post .body mark.md-mark-purple { background: rgba(177, 151, 252, .4); }
+.share-page .shared-post .body mark.md-mark-brown { background: rgba(176, 137, 104, .4); }
+.share-page .shared-post .body mark.md-mark-white { background: rgba(173, 181, 189, .2); }
+.share-page .shared-post .body mark.md-mark-black { background: rgba(73, 80, 87, .33); }
+.share-page .shared-post .body span.md-hashtag { color: #bb69fb; }
 .share-page .eyebrow { margin: 0 0 24px; color: #111111; font-size: 10px; font-weight: 750; letter-spacing: .18em; }
 .share-page h1 { margin: 14px 0 0; color: var(--ink); font-size: clamp(28px, 4.5vw, 42px); line-height: 1.25; letter-spacing: -.035em; overflow-wrap: anywhere; }
 .share-page .meta { color: var(--muted); font-size: 13px; line-height: 1.6; overflow-wrap: anywhere; }
