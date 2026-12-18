@@ -84,7 +84,7 @@
 .share-author { display: flex; align-items: center; gap: 9px; }
 .share-author::before { content: ''; width: 8px; height: 8px; flex: none; border-radius: 50%; background: #111111; box-shadow: 0 0 0 4px #f5f5f5; margin: 0 4px; }
 .share-page .body, .share-page .synopsis { margin-top: 28px; color: #4c4051; font-size: 16px; line-height: 1.95; white-space: pre-wrap; overflow-wrap: anywhere; }
-.share-page .body-image { display: block; max-width: 100%; height: auto; margin: 22px auto; border-radius: 16px; }
+.share-page .body-image { display: block; max-width: 100%; height: auto; margin: 12px auto; border-radius: 16px; }
 .share-page .body-video { width: 100%; max-height: 75vh; background: #000; }
 .share-page .publication-cover { display: block; width: 100%; max-height: 520px; margin-top: 28px; object-fit: contain; border-radius: 16px; background: #f7f7f7; }
 .publication-tags { display: flex; flex-wrap: wrap; gap: 8px; margin: 24px 0 0; }

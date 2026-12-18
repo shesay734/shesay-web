@@ -32,8 +32,9 @@ test('share.css preserves leading spaces in post text blocks and styles Markdown
 });
 
 test('post.html cache-busts updated stylesheets and marks body containers data-no-translate', () => {
-  assert.match(postHtml, /href="site\.css\?v=\d+"/);
-  assert.match(postHtml, /href="share\.css\?v=\d+"/);
+  assert.match(postHtml, /href="site\.css\?v=[0-9a-z]+"/i);
+  assert.match(postHtml, /href="share\.css\?v=[0-9a-z]+"/i);
+  assert.match(postHtml, /box\.querySelectorAll\('\.body-image'\)/);
   assert.match(postHtml, /<div class="body" data-no-translate>\$\{bodyHtml\(row\.content\)\}<\/div>/);
   assert.match(postHtml, /<div class="body" data-no-translate>\$\{bodyHtml\(update\.content\)\}<\/div>/);
 });

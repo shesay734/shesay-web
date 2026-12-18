@@ -6,8 +6,8 @@
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <meta name="theme-color" content="#111111">
   <title>SheSay post</title>
-  <link rel="stylesheet" href="site.css?v=20261218">
-  <link rel="stylesheet" href="share.css?v=20261218">
+  <link rel="stylesheet" href="site.css?v=20261218b">
+  <link rel="stylesheet" href="share.css?v=20261218b">
 </head>
 <body class="share-page share-post">
   <main class="share-shell">
@@ -403,6 +403,15 @@
         video.setAttribute('playsinline', '');
         video.setAttribute('preload', 'metadata');
         img.replaceWith(video);
+      });
+      // Block media already start and end on their own line; drop a single
+      // adjacent <br> from `breaks: true` so it does not create a phantom empty
+      // line above or below the image/video.
+      box.querySelectorAll('.body-image').forEach(media => {
+        const prev = media.previousSibling;
+        if (prev && prev.nodeName === 'BR' && (!prev.previousSibling || prev.previousSibling.nodeName !== 'BR')) prev.remove();
+        const next = media.nextSibling;
+        if (next && next.nodeName === 'BR') next.remove();
       });
       box.querySelectorAll('p').forEach(node => {
         const raw = node.textContent.trim();
