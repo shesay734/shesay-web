@@ -251,14 +251,20 @@
     const loginDocuments = ['user_agreement', 'privacy_policy', 'cookie_policy', 'dmca_notice', 'author_terms'];
     async function recordConsent() {
       try {
-        // Make sure the server holds the versions the website shows now.
-        await fetch(`${'https://api.shesayllc.com'}/functions/v1/legal-sync`, { method: 'POST' }).catch(() => {});
         const index = await SheSayLegal.index();
         const documents = {};
         for (const key of loginDocuments) documents[key] = index.documents[key].current;
-        const { data, error } = await sb.rpc('select_legal_terms', {
+        const select = () => sb.rpc('select_legal_terms', {
           target_context: 'login', target_documents: documents, target_locale: SheSayLegal.locale(),
         });
+        let { data, error } = await select();
+        // Only when the server does not hold the versions the website shows
+        // yet (just published): sync them, then record again. The sync takes
+        // seconds, so a normal login does not wait for it.
+        if (error) {
+          await fetch(`${'https://api.shesayllc.com'}/functions/v1/legal-sync`, { method: 'POST' }).catch(() => {});
+          ({ data, error } = await select());
+        }
         if (error) throw error;
         const { error: confirmError } = await sb.rpc('confirm_legal_terms', { selection_id: data.id });
         if (confirmError) throw confirmError;

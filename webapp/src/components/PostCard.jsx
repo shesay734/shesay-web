@@ -1,4 +1,4 @@
-import { useState } from 'preact/hooks';
+import { useEffect, useState } from 'preact/hooks';
 import { t } from '../i18n.js';
 import { relativeTime, compactCount, previewText, listImageUrls, isCompleted } from '../format.js';
 import { Avatar } from './Avatar.jsx';
@@ -7,7 +7,7 @@ import { Icon } from '../icons.jsx';
 import { go } from '../router.js';
 import { session, loginUrl } from '../sb.js';
 import { toggleLike, toggleBookmark } from '../feed.js';
-import { openedPosts } from '../store.js';
+import { openedPosts, isViewed, onPostPatch } from '../store.js';
 
 const isAdminRole = role => role === 'admin' || role === 'super_admin';
 
@@ -20,14 +20,17 @@ export function Metrics({ post, onChange, compact = false }) {
     onChange({ ...post, [flag]: !was, [count]: Math.max(0, before + (was ? -1 : 1)) });
     try { await fn(post); } catch (_) { onChange({ ...post, [flag]: was, [count]: before }); }
   };
+  // AppPostMetrics: an active metric is black, its number bold.
+  const viewed = !!session() && (post.__is_viewed || isViewed(post));
+  const icon = compact ? 16 : 19;
   return (
     <div class={`metrics${compact ? ' compact' : ''}`}>
-      <span class="metric"><Icon name={post.__is_viewed ? 'visibility' : 'visibilityOutlined'} size={compact ? 16 : 19} color={post.__is_viewed ? '#000' : '#757575'} />{compactCount(post.view_count)}</span>
-      <button class="metric" onClick={act(toggleLike, '__is_liked', 'like_count')} aria-label="Like">
-        <Icon name={post.__is_liked ? 'favorite' : 'favoriteBorder'} size={compact ? 16 : 19} color={post.__is_liked ? '#000' : '#757575'} />{compactCount(post.like_count)}
+      <span class={`metric${viewed ? ' on' : ''}`}><Icon name={viewed ? 'visibility' : 'visibilityOutlined'} size={icon} color={viewed ? '#000' : '#757575'} />{compactCount(post.view_count)}</span>
+      <button class={`metric${post.__is_liked ? ' on' : ''}`} onClick={act(toggleLike, '__is_liked', 'like_count')} aria-label="Like">
+        <Icon name={post.__is_liked ? 'favorite' : 'favoriteBorder'} size={icon} color={post.__is_liked ? '#000' : '#757575'} />{compactCount(post.like_count)}
       </button>
-      <button class="metric" onClick={act(toggleBookmark, '__is_tracked', 'track_count')} aria-label="Bookmark">
-        <Icon name={post.__is_tracked ? 'bookmark' : 'bookmarkBorder'} size={compact ? 16 : 19} color={post.__is_tracked ? '#000' : '#757575'} />{compactCount(post.track_count)}
+      <button class={`metric${post.__is_tracked ? ' on' : ''}`} onClick={act(toggleBookmark, '__is_tracked', 'track_count')} aria-label="Bookmark">
+        <Icon name={post.__is_tracked ? 'bookmark' : 'bookmarkBorder'} size={icon} color={post.__is_tracked ? '#000' : '#757575'} />{compactCount(post.track_count)}
       </button>
     </div>
   );
@@ -36,6 +39,7 @@ export function Metrics({ post, onChange, compact = false }) {
 // ui_post_list_items.dart: AppReportPostListItem / AppDailyPostListItem.
 export function PostCard({ post: initial }) {
   const [post, setPost] = useState(initial);
+  useEffect(() => onPostPatch((id, patch) => { if (id === String(initial.id)) setPost(p => ({ ...p, ...patch })); }), [initial.id]);
   const daily = post.post_type === 'daily';
   const preview = previewText(post.content);
   const media = daily ? listImageUrls(post) : (post.cover_image_url && !post.cover_image_deleted ? [post.cover_image_url] : []);

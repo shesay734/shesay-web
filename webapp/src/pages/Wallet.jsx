@@ -25,6 +25,7 @@ const REFUND = { requested: 'awaitingRefund', timed_out: 'refundStageTimedOut', 
 const STATUS = { pending: 'statusProcessing', completed: 'statusCompleted', failed: 'statusFailed', refunded: '', cancelled: 'statusCancelled' };
 // l10n: awaitingRefund refundStageTimedOut refundStageAppealed refundRejected statusRefunded statusProcessing statusCompleted statusFailed statusCancelled
 
+// l10n: stripeTopUpCredited signInBeforeGiftCard giftCardCodeNotFound giftCardAlreadyUsed giftCardRedeemFailed statusFailed
 export default function Wallet() {
   const [bundle, setBundle] = useState(null);
   const [topUp, setTopUp] = useState(false);

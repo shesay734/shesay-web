@@ -16,10 +16,11 @@ export default function Account() {
   const [email, setEmail] = useState('');
   const [edit, setEdit] = useState(null); // { field, value }
   const [picking, setPicking] = useState(null); // 'avatar_url' | 'background_image_url'
+  const [color, setColor] = useState(null); // item 358: Profile color sheet text
 
   const load = async () => {
     const [{ data }, priv] = await Promise.all([
-      sb.from('profiles').select('id,nickname,avatar_url,bio,background_image_url,avatar_change_count,avatar_change_month').eq('id', uid()).maybeSingle(),
+      sb.from('profiles').select('id,nickname,avatar_url,bio,background_image_url,profile_color,avatar_change_count,avatar_change_month').eq('id', uid()).maybeSingle(),
       sb.rpc('get_my_private_profile'),
     ]);
     setP(data || {});
@@ -54,6 +55,16 @@ export default function Account() {
     if (p.avatar_change_month === month && Number(p.avatar_change_count || 0) >= 10) { toast(t('avatarChangeLimit')); return; }
     setPicking('avatar_url');
   };
+  // Item 358 (as in the app): #RRGGBB tints the profile background's
+  // gradient; empty goes back to the colour read from the picture.
+  const colorValue = c => { const v = (c || '').trim().replace(/^#/, ''); return /^[0-9a-fA-F]{6}$/.test(v) ? `#${v.toUpperCase()}` : null; };
+  const colorOk = color !== null && (color.trim() === '' || colorValue(color) !== null);
+  const saveColor = async () => {
+    if (!colorOk) return;
+    const value = color.trim() === '' ? null : colorValue(color);
+    setColor(null);
+    await save({ profile_color: value }, 'profileColorUpdated');
+  };
   const signOut = async () => { await sb.auth.signOut({ scope: 'local' }); };
   // l10n: nicknameLengthHint bioHint editNickname editProfileBio
 
@@ -71,6 +82,10 @@ export default function Account() {
         </button>
       </div>
       <button class="settings-row" onClick={() => setPicking('background_image_url')}><span>{t('profileBackground')}</span><Icon name="chevronRight" size={20} color="#9e9e9e" /></button>
+      <button class="settings-row" onClick={() => setColor(p.profile_color || '')}>
+        <span>{t('profileColor')}</span>
+        <span class="row-end">{colorValue(p.profile_color) && <span class="color-dot" style={{ background: colorValue(p.profile_color) }} />}<Icon name="chevronRight" size={20} color="#9e9e9e" /></span>
+      </button>
       <div class="settings-row" ><span>{t('email')}</span><span class="muted">{email}</span></div>
       <a class="settings-row" href="#/account/email"><span>{t('changeEmail')}</span><Icon name="chevronRight" size={20} color="#9e9e9e" /></a>
       <a class="settings-row" href="#/account/password"><span>{t('changePassword')}</span><Icon name="chevronRight" size={20} color="#9e9e9e" /></a>
@@ -81,6 +96,15 @@ export default function Account() {
         <Sheet title={t(edit.field === 'nickname' ? 'editNickname' : 'editProfileBio')} onClose={() => setEdit(null)} onConfirm={saveText}>
           <input class="underline-input" autoFocus maxLength={edit.field === 'nickname' ? 30 : 200} value={edit.value}
             placeholder={t(edit.field === 'nickname' ? 'nicknameLengthHint' : 'bioHint')} onInput={e => setEdit({ ...edit, value: e.currentTarget.value })} />
+        </Sheet>
+      )}
+      {color !== null && (
+        <Sheet title={t('profileColor')} onClose={() => setColor(null)} onConfirm={saveColor} confirmDisabled={!colorOk}>
+          <div class="underline-with-end">
+            <input class="underline-input" autoFocus maxLength={7} value={color} placeholder="#RRGGBB"
+              onInput={e => { const v = e.currentTarget.value.replace(/[^#0-9a-fA-F]/g, ''); e.currentTarget.value = v; setColor(v); }} />
+            <span class="color-dot" style={{ background: colorValue(color) || 'transparent' }} />
+          </div>
         </Sheet>
       )}
       {picking && <CloudPicker onClose={() => setPicking(null)} onPick={pickImage} />}

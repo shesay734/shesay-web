@@ -19,6 +19,20 @@ export const routes = [
   { re: /^\/privacy$/, load: () => import('./pages/Privacy.jsx') },
   { re: /^\/language$/, load: () => import('./pages/Language.jsx') },
   { re: /^\/cloud$/, load: () => import('./pages/Cloud.jsx') },
+  { re: /^\/report\/([\w-]+)\/([\w-]+)$/, load: () => import('./pages/Report.jsx'), params: ['type', 'id'] },
+  { re: /^\/post\/([\w-]+)\/append$/, load: () => import('./pages/Append.jsx'), params: ['postId'] },
+  { re: /^\/dashboard(?:\/(earnings))?$/, load: () => import('./pages/Dashboard.jsx'), params: ['view'] },
+  { re: /^\/drafts$/, load: () => import('./pages/Drafts.jsx') },
+  { re: /^\/publication\/([\w-]+)$/, load: () => import('./pages/Publication.jsx'), params: ['id'] },
+  { re: /^\/publication\/([\w-]+)\/(toc)$/, load: () => import('./pages/Publication.jsx'), params: ['id', 'view'] },
+  { re: /^\/publication\/([\w-]+)\/chapter\/([\w-]+)$/, load: () => import('./pages/Publication.jsx'), params: ['id', 'chapter'] },
+  { re: /^\/publication\/([\w-]+)\/chapter\/([\w-]+)\/edit$/, load: () => import('./pages/pub/ChapterEdit.jsx'), params: ['id', 'chapter'] },
+  { re: /^\/publication\/([\w-]+)\/manage$/, load: () => import('./pages/pub/Manage.jsx'), params: ['id'] },
+  { re: /^\/publication\/([\w-]+)\/settings$/, load: () => import('./pages/pub/Settings.jsx'), params: ['id'] },
+  { re: /^\/publication\/([\w-]+)\/members$/, load: () => import('./pages/pub/Members.jsx'), params: ['id'] },
+  { re: /^\/publication\/([\w-]+)\/blocks$/, load: () => import('./pages/pub/Blocks.jsx'), params: ['id'] },
+  { re: /^\/publication\/([\w-]+)\/review$/, load: () => import('./pages/pub/Review.jsx'), params: ['id'] },
+  { re: /^\/scan$/, load: () => import('./pages/Scan.jsx') },
 ];
 
 export const path = () => (location.hash.replace(/^#/, '') || '/').split('?')[0];

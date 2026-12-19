@@ -13,7 +13,11 @@ import { needsTranslation, translationByDefault, translate } from '../translate.
 import { go, hashQuery } from '../router.js';
 import { toggleLike, toggleBookmark } from '../feed.js';
 import '../markdown.css';
-import { openedPosts } from '../store.js';
+import { openedPosts, recordVisit, patchPost } from '../store.js';
+import { ActionSheet } from '../components/ActionSheet.jsx';
+import { Sheet } from '../components/Sheet.jsx';
+import { openReport } from './Report.jsx';
+import { toast } from '../ui.js';
 
 const isAdminRole = role => role === 'admin' || role === 'super_admin';
 const COMMENT_SELECT = '*, profiles!comments_user_id_fkey(nickname, avatar_url, id, role), reply_to_user:profiles!comments_reply_to_user_id_fkey(nickname, avatar_url, id, role)';
@@ -68,7 +72,7 @@ const commentMediaUrls = text => [...String(text || '').matchAll(MEDIA_RE)].map(
 
 // post_detail_comments.dart: avatar, grey bubble (name + text), media row,
 // then time · Reply · heart; replies 40 px in, joined by the thread line.
-function Comment({ c, all, depth = 0, onReply, onLike, uid }) {
+function Comment({ c, all, depth = 0, onReply, onLike, onMenu, uid }) {
   const isReply = depth > 0;
   const name = c.profiles?.nickname || t('user');
   const raw = String(c.content || '');
@@ -118,10 +122,20 @@ function Comment({ c, all, depth = 0, onReply, onLike, uid }) {
     return () => ro.disconnect();
   }, [displayed, collapsible, expanded]);
 
+  // Long press (or right click) opens the comment's sheet, as in the app.
+  const press = useRef(null);
+  const menu = e => { e.preventDefault(); e.stopPropagation(); if (press.current) clearTimeout(press.current.timer); press.current = null; onMenu(c); };
+  const hold = {
+    onContextMenu: menu,
+    onTouchStart: e => { e.stopPropagation(); const p = e.touches[0]; press.current = { x: p.clientX, y: p.clientY, timer: setTimeout(() => { press.current = null; onMenu(c); }, 500) }; },
+    onTouchMove: e => { const q = press.current, p = e.touches[0]; if (q && (Math.abs(p.clientX - q.x) > 10 || Math.abs(p.clientY - q.y) > 10)) { clearTimeout(q.timer); press.current = null; } },
+    onTouchEnd: () => { if (press.current) clearTimeout(press.current.timer); press.current = null; },
+  };
+
   return (
     <div class={`c${isReply ? ' reply' : ''}`} ref={root}>
       {lines && <svg class="c-lines" aria-hidden="true"><path d={lines} /></svg>}
-      <div class="c-row">
+      <div class="c-row" {...hold}>
         <span ref={avatar} class="c-avatar"><Avatar url={c.profiles?.avatar_url} size={isReply ? 34 : 38} admin={isAdminRole(c.profiles?.role)} onClick={() => c.user_id && go(`/user/${c.user_id}`)} /></span>
         <div class="c-main">
           <div class="c-bubble">
@@ -152,7 +166,7 @@ function Comment({ c, all, depth = 0, onReply, onLike, uid }) {
         <div class="c-replies">
           {children.slice(0, displayed).map((r, i) => (
             <div key={r.id} ref={el => { replyRefs.current[i] = el; }}>
-              <Comment c={r} all={all} depth={1} onReply={onReply} onLike={onLike} uid={uid} />
+              <Comment c={r} all={all} depth={1} onReply={onReply} onLike={onLike} onMenu={onMenu} uid={uid} />
             </div>
           ))}
         </div>
@@ -171,6 +185,7 @@ function Comment({ c, all, depth = 0, onReply, onLike, uid }) {
   );
 }
 
+// l10n: listAllAction unpublishAll backToDraftsDesc backToDraftsDescPost retryAction applyCompletion cancelCompletion completionApplied
 const EMOJIS = ['😀', '😂', '🥹', '😍', '😢', '😡', '👍'];
 
 export default function Post({ id }) {
@@ -188,6 +203,11 @@ export default function Post({ id }) {
   const [draft, setDraft] = useState('');
   const [replyTo, setReplyTo] = useState(null);
   const [menuOpen, setMenuOpen] = useState(false);
+  const [commentMenu, setCommentMenu] = useState(null);
+  const [ask, setAsk] = useState(null); // { title, message, label, danger, run }
+  const [delisted, setDelisted] = useState(false);
+  const [completion, setCompletion] = useState({ loaded: false, failed: false, pendingId: null, mine: false, approved: false });
+  const [applying, setApplying] = useState(false);
   const [copied, setCopied] = useState(false);
   const [focused, setFocused] = useState(false);
   const [emojiOpen, setEmojiOpen] = useState(false);
@@ -213,18 +233,22 @@ export default function Post({ id }) {
       if (!row && !share.data) { setFailed(true); return; }
       setPost(row ? { ...row, author: row.__author || {} } : { id, title: share.data.title, author: { nickname: share.data.author_name } });
       setShared(share.data || null);
+      setDelisted((row?.master_status ?? row?.status) === 'delisted');
       document.title = `${(row?.title || share.data?.title || 'SheSay')} · SheSay`;
-      // A view counts once per reader on this browser (ViewedPosts).
-      try {
-        const viewed = JSON.parse(localStorage.getItem('viewed_posts') || '[]');
-        if (!viewed.includes(id)) {
-          viewed.push(id);
-          localStorage.setItem('viewed_posts', JSON.stringify(viewed.slice(-3000)));
+      // A view counts once per reader on this browser, and again after a
+      // newer follow-up (ViewedPosts.recordVisit).
+      if (row) {
+        // The lists behind this page show the server's numbers too.
+        const fresh = { view_count: row.view_count, like_count: row.like_count, track_count: row.track_count, __is_liked: !!row.__is_liked, __is_tracked: !!row.__is_tracked, __is_viewed: true };
+        if (recordVisit(row)) {
           sb.rpc('increment_view_count', { post_id: id }).then(({ error }) => {
-            if (!error && live) setPost(p => p && ({ ...p, view_count: (p.view_count || 0) + 1, __is_viewed: true }));
+            if (error) { patchPost(id, fresh); return; }
+            const view_count = (Number(row.view_count) || 0) + 1;
+            patchPost(id, { ...fresh, view_count });
+            if (live) setPost(p => p && ({ ...p, view_count, __is_viewed: true }));
           });
-        }
-      } catch (_) {}
+        } else patchPost(id, fresh);
+      }
       if (uid && row?.author_id) {
         const { data } = await sb.from('follows').select('author_id').eq('follower_id', uid).eq('author_id', row.author_id).maybeSingle();
         if (live) setFollowing(!!data);
@@ -266,11 +290,91 @@ export default function Post({ id }) {
 
   const requireLogin = () => { if (!uid) { location.href = loginUrl(); return true; } return false; };
 
+  // The author's ⋯ items (post_detail_page.dart _postMenuButton).
+  const reloadUpdates = () => sb.rpc('get_shared_post', { target_post_id: id }).then(({ data }) => { if (data) setShared(data); });
+  async function loadCompletion() {
+    const { data, error } = await sb.from('completion_applications').select('id,status,user_id').eq('post_id', id).order('created_at', { ascending: false }).limit(20);
+    if (error) { setCompletion(c => ({ ...c, loaded: false, failed: true })); toast(t('loadFailed')); return false; }
+    const mine = r => r.user_id == null || r.user_id === uid;
+    const pending = data.filter(r => r.status === 'pending');
+    const row = pending.find(mine) || pending[0];
+    setCompletion({ loaded: true, failed: false, pendingId: row?.id || null, mine: !!row && mine(row), approved: data.some(r => r.status === 'approved') });
+    return true;
+  }
+  useEffect(() => { if (uid && post?.author_id === uid && post.post_type === 'report') loadCompletion(); }, [post?.author_id]);
+  const confirmThen = (title, message, label, run, danger = false) => setAsk({ title, message, label, run, danger });
+  async function listAll() {
+    const { error } = await sb.rpc('list_post_all', { target_post_id: id });
+    if (error) { toast(t('listFailed')); return; }
+    setDelisted(false); reloadUpdates(); toast(t('listedStatus'));
+  }
+  const delistAll = () => confirmThen(t('backToDrafts'), t(post.post_type === 'report' ? 'backToDraftsDesc' : 'backToDraftsDescPost'), t('confirmReturn'), async () => {
+    const { error } = await sb.rpc('delist_post_all', { target_post_id: id });
+    if (error) { toast(t('opFailed')); return; }
+    go(`/user/${uid}`);
+  }, true);
+  const archiveLatest = () => {
+    const list = Array.isArray(shared?.updates) ? shared.updates : [];
+    if (!list.length) { toast(t('noDelistable')); return; }
+    const latest = list[list.length - 1];
+    confirmThen(t('unpublishLatest'), t('unpublishLatestDesc'), t('confirmDelist'), async () => {
+      const { error } = await sb.from('post_updates').update({ status: 'delisted' }).eq('id', latest.id);
+      if (error) { toast(t('opFailed')); return; }
+      reloadUpdates();
+    }, true);
+  };
+  const revokeCompletion = () => confirmThen(t('revokeCompletion'), t('revokeCompletionDesc'), t('confirm'), async () => {
+    setApplying(true);
+    const { error } = await sb.rpc('revoke_post_completion', { target_post_id: id });
+    setApplying(false);
+    if (error) { toast(t('opFailed')); return; }
+    setPost(p => ({ ...p, completed_at: null }));
+    setCompletion(c => ({ ...c, approved: false, pendingId: null, mine: false, loaded: true, failed: false }));
+    toast(t('completionRevoked'));
+  });
+  const cancelCompletion = () => confirmThen(t('cancelCompletion'), t('cancelCompletionDesc'), t('confirm'), async () => {
+    setApplying(true);
+    const { data, error } = await sb.from('completion_applications').delete().eq('id', completion.pendingId).eq('user_id', uid).eq('status', 'pending').select('id');
+    setApplying(false);
+    if (error || !data?.length) { await loadCompletion(); toast(t('opFailed')); return; }
+    setCompletion(c => ({ ...c, pendingId: null, mine: false }));
+    toast(t('completionCancelled'));
+  });
+  const applyCompletion = () => confirmThen(t('applyCompletion'), t('applyCompletionDesc'), t('submitAction'), async () => {
+    setApplying(true);
+    const { data, error } = await sb.from('completion_applications').insert({ post_id: id, user_id: uid, status: 'pending' }).select('id').single();
+    setApplying(false);
+    if (error) {
+      if (error.code === '23505' && await loadCompletion()) toast(t('completionApplied'));
+      else toast(t('opFailed'));
+      return;
+    }
+    setCompletion(c => ({ ...c, pendingId: data.id, mine: true }));
+    toast(t('completionApplied'));
+  });
+  const share = () => { navigator.clipboard?.writeText(`https://shesayllc.com/post.html?id=${id}`); setCopied(true); setTimeout(() => setCopied(false), 1500); };
+
+  // The comment's long-press sheet: Reply, Delete (own), Report.
+  const deleteComment = c => confirmThen(t('deleteComment'), t('deleteCommentConfirm'), t('delete'), async () => {
+    const { error } = await sb.from('comments').delete().eq('id', c.id);
+    if (error) { toast(t('deleteFailed')); return; }
+    // Replies go with it (ON DELETE CASCADE).
+    setComments(list => {
+      const removed = new Set([c.id]);
+      for (let grew = true; grew;) { grew = false; for (const x of list) if (!removed.has(x.id) && removed.has(x.parent_comment_id)) { removed.add(x.id); grew = true; } }
+      if (replyTo && removed.has(replyTo.id)) setReplyTo(null);
+      return list.filter(x => !removed.has(x.id));
+    });
+    toast(t('deleted'));
+  }, true);
+
   async function interact(fn, flag, count) {
     if (requireLogin()) return;
     const was = !!post[flag], before = post[count] || 0;
-    setPost(p => ({ ...p, [flag]: !was, [count]: Math.max(0, before + (was ? -1 : 1)) }));
-    try { await fn(post); } catch (_) { setPost(p => ({ ...p, [flag]: was, [count]: before })); }
+    const on = { [flag]: !was, [count]: Math.max(0, before + (was ? -1 : 1)) }, off = { [flag]: was, [count]: before };
+    setPost(p => ({ ...p, ...on }));
+    patchPost(id, on);
+    try { await fn(post); } catch (_) { setPost(p => ({ ...p, ...off })); patchPost(id, off); }
   }
 
   async function follow() {
@@ -370,6 +474,26 @@ export default function Post({ id }) {
   const keepFocus = e => e.preventDefault();
   const goAuthor = () => post.author_id && go(`/user/${post.author_id}`);
 
+  const isReport = post.post_type === 'report';
+  const canApply = own && isReport && !delisted && !completion.approved && !post.completed_at;
+  const canRevoke = own && isReport && !delisted && (!!post.completed_at || completion.approved);
+  const c = completion;
+  const postMenu = [
+    ...(own ? [
+      { label: t('addUpdate'), run: () => go(`/post/${id}/append`) },
+      updates.length > 0 && { label: t('unpublishLatest'), run: archiveLatest },
+      { label: t(delisted ? 'listAllAction' : 'unpublishAll'), run: delisted ? listAll : delistAll },
+      canRevoke ? { label: t('revokeCompletion'), disabled: applying, run: revokeCompletion }
+        : (c.pendingId || canApply) && {
+          label: t(c.failed ? 'retryAction' : !c.loaded || !c.pendingId ? 'applyCompletion' : c.mine ? 'cancelCompletion' : 'completionApplied'),
+          disabled: !(!applying && (c.failed || (c.loaded && !(c.pendingId && !c.mine)))),
+          run: c.failed ? loadCompletion : !c.pendingId ? applyCompletion : cancelCompletion,
+        },
+    ] : []),
+    { label: t('share'), run: share },
+    { label: t('reportViolation'), run: () => openReport('post', id, post.title || shared?.title || content) },
+  ].filter(Boolean);
+
   // _buildAuthorRow: avatar, nickname, Follow, ⋯ at the right.
   const authorRow = (
     <div class="post-author">
@@ -381,8 +505,7 @@ export default function Post({ id }) {
         <button class="post-more" aria-label="More" onClick={() => setMenuOpen(o => !o)}><Icon name="more" size={21} color="#000" /></button>
         {menuOpen && (
           <div class="popup">
-            <button onClick={() => { navigator.clipboard?.writeText(`https://shesayllc.com/post.html?id=${id}`); setCopied(true); setMenuOpen(false); setTimeout(() => setCopied(false), 1500); }}>{t('share')}</button>
-            <button disabled>{t('reportViolation')}</button>
+            {postMenu.map(m => <button key={m.label} disabled={m.disabled} onClick={() => { setMenuOpen(false); m.run(); }}>{m.label}</button>)}
           </div>
         )}
       </div>
@@ -439,7 +562,7 @@ export default function Post({ id }) {
         </div>
         {!ordered.length
           ? <p class="comments-empty">{t('noMoreContent')}</p>
-          : ordered.map(c => <Comment key={c.id} c={c} all={comments} onReply={reply} onLike={likeComment} uid={uid} />)}
+          : ordered.map(c => <Comment key={c.id} c={c} all={comments} onReply={reply} onLike={likeComment} onMenu={setCommentMenu} uid={uid} />)}
       </section>
       {copied && <div class="toast">{t('linkCopied')}</div>}
       {/* The comment input in the bottom bar (the app's input menu): Like and
@@ -479,6 +602,18 @@ export default function Post({ id }) {
         </form>
       </div>
       {picking && <CloudPicker max={9} onClose={() => setPicking(false)} onPick={addImages} />}
+      {commentMenu && (
+        <ActionSheet onClose={() => setCommentMenu(null)} options={[
+          { label: t('reply'), onClick: () => reply(commentMenu) },
+          commentMenu.user_id === uid && { label: t('deleteComment'), onClick: () => deleteComment(commentMenu) },
+          { label: t('reportComment'), onClick: () => openReport('comment', commentMenu.id, commentMenu.content) },
+        ]} />
+      )}
+      {ask && (
+        <Sheet title={ask.title} danger={ask.danger} confirmLabel={ask.label} onClose={() => setAsk(null)} onConfirm={() => { const run = ask.run; setAsk(null); run(); }}>
+          <p class="sheet-text">{ask.message}</p>
+        </Sheet>
+      )}
     </div>
   );
 }

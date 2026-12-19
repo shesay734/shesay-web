@@ -10,7 +10,9 @@ import { Icon } from '../icons.jsx';
 // l10n: novel reportCollection imageCollection forum
 const TYPES = [['novel', 'novel'], ['report_collection', 'reportCollection'], ['gallery', 'imageCollection'], ['forum', 'forum']];
 const TYPE_ICON = { novel: 'book', forum: 'forum', gallery: 'image', report_collection: 'books' };
-const openPub = id => `/publication.html?id=${encodeURIComponent(id)}`;
+const openPub = pub => `#/publication/${encodeURIComponent(pub.id)}?type=${pub.publication_type || ''}`;
+// A latest entry opens its chapter (novels) or its post.
+const openLatest = (row, pub) => (row.content_type === 'novel' ? `#/publication/${encodeURIComponent(pub.id)}/chapter/${row.content_id}?type=novel` : `#/post/${row.content_id}`);
 
 function latestText(row) {
   if (row.content_type === 'image') return t('updatedImageCount', { count: Number(row.image_count) || 1 });
@@ -27,7 +29,7 @@ function latestText(row) {
 function Cover({ pub }) {
   const url = pub.cover_image_url && !pub.cover_image_deleted ? currentUrl(pub.cover_image_url) : null;
   return (
-    <a class="cover" href={openPub(pub.id)}>
+    <a class="cover" href={openPub(pub)}>
       <span class="cover-img">{url ? <img src={url} alt="" loading="lazy" /> : <span class="cover-empty">{pub.title}</span>}</span>
       <span class="cover-title">{pub.title}</span>
       <span class="cover-tag"><Icon name={TYPE_ICON[pub.publication_type] || 'books'} size={16} color="#000" /><span>{pub.author_name}</span></span>
@@ -73,7 +75,7 @@ export default function Shelf() {
           <h3 class="section-title">{t('latest')}</h3>
           <div class="latest-rows">
             {latest.slice(page * 3, page * 3 + 3).map(({ row, pub, text }) => (
-              <a class="latest-row" key={row.content_id} href={openPub(pub.id)}>
+              <a class="latest-row" key={row.content_id} href={openLatest(row, pub)}>
                 <span class="latest-text">{text}</span>
                 <span class="latest-meta"><Icon name="lensBlur" size={14} color="rgba(0,0,0,.54)" /><span class="latest-pub">{pub.title}</span><span>{relativeTime(row.created_at)}</span></span>
               </a>

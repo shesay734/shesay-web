@@ -74,7 +74,7 @@ export default function Profile({ id }) {
   const p = header.profile || {};
   const list = lists[tab];
   return (
-    <div class="page profile-page">
+    <div class="profile-page">
       <header class="profile-head">
         <Avatar url={p.avatar_url} size={84} border />
         <div class="profile-who">
@@ -100,15 +100,21 @@ export default function Profile({ id }) {
         </div>
       ))}
       <div ref={sentinel} class="feed-end">{list?.more && <span class="spinner small" />}</div>
+      {id === uid && (
+        <div class="page-bar">
+          <a class="capsule" href="#/dashboard">{t('authorDashboard')}</a>
+          <a class="capsule" href="#/drafts">{t('drafts')}</a>
+        </div>
+      )}
     </div>
   );
 }
 
-// A publication opens the website's publication page.
+// A publication opens its reader.
 function PublicationRow({ row }) {
   const cover = row.cover_image_url && !row.cover_image_deleted ? currentUrl(row.cover_image_url) : null;
   return (
-    <a class="pub-row" href={`/publication.html?id=${encodeURIComponent(row.id)}`}>
+    <a class="pub-row" href={`#/publication/${encodeURIComponent(row.id)}?type=${row.publication_type || ''}`}>
       {cover ? <img src={cover} alt="" loading="lazy" /> : <span class="pub-cover-empty" />}
       <span class="pub-info"><strong>{row.title || t('noTitle')}</strong>{row.summary && <span>{row.summary}</span>}</span>
     </a>

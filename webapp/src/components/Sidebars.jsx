@@ -93,6 +93,7 @@ export function RightNav({ path, onNavigate }) {
       <Item to="/privacy" icon="lock" label={t('privacySettings')} path={path} onNavigate={onNavigate} />
       <Item to="/language" icon="translate" label={t('language')} path={path} onNavigate={onNavigate} />
       <Item to="/cloud" icon="cloud" label={t('cloudStorage')} path={path} onNavigate={onNavigate} />
+      <Item to="/scan" icon="qrScanner" label={t('scan')} path={path} onNavigate={onNavigate} />
     </nav>
   );
 }

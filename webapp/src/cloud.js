@@ -3,7 +3,7 @@ import { sb, uid } from './sb.js';
 // cloud_storage.dart, the parts the web uses. Images go to the media Worker
 // as they are (the server never alters them); the browser makes the
 // thumbnail, like the app.
-const MEDIA = 'https://media.shesayllc.com';
+export const MEDIA = 'https://media.shesayllc.com';
 export const PAID_BUCKET = 'paid-publication-media';
 export const THUMB_BUCKETS = new Set(['image-post', 'image-cover', 'image-comments']);
 export const thumbPath = path => { const i = path.lastIndexOf('/'); return i < 0 ? `thumb_${path}` : `${path.slice(0, i + 1)}thumb_${path.slice(i + 1)}`; };
@@ -23,12 +23,12 @@ export async function loadCloud() {
   return data;
 }
 
-async function token() {
+export async function token() {
   const { data } = await sb.auth.getSession();
   return data.session?.access_token;
 }
 
-async function put(bucket, path, body, type, headers = {}, upsert = false) {
+export async function put(bucket, path, body, type, headers = {}, upsert = false) {
   const res = await fetch(`${MEDIA}/api/object/${bucket}/${path.split('/').map(encodeURIComponent).join('/')}${upsert ? '?upsert=1' : ''}`, {
     method: 'PUT', body, headers: { Authorization: `Bearer ${await token()}`, 'Content-Type': type, ...headers },
   });
@@ -87,9 +87,86 @@ export async function deleteItems(fileIds, folderIds) {
   return Number(data?.failed || 0);
 }
 
+// l10n: cloudStorageFull cloudFileTooLarge cloudVideoFormatNotSupported operationFailedRetry
 export function cloudError(error) {
   const m = String(error?.message || '');
   if (m.includes('Not enough cloud storage')) return 'cloudStorageFull';
   if (m.includes('too large')) return 'cloudFileTooLarge';
+  if (m.includes('video format')) return 'cloudVideoFormatNotSupported';
   return 'operationFailedRetry';
+}
+
+// Upload file (cloud_storage.dart uploadFile): videos are stored with the
+// images so posts can play them; every other file goes to cloud-files.
+export const MAX_FILE_BYTES = 100 * 1024 * 1024;
+export const MAX_IMAGE_BYTES = 20 * 1024 * 1024;
+const ext = name => { const i = name.lastIndexOf('.'); return i < 0 || i === name.length - 1 ? '' : name.slice(i + 1).toLowerCase(); };
+const VIDEO = new Set(['mp4', 'mov', 'avi', 'mkv', 'webm', 'm4v', '3gp', 'wmv', 'flv', 'mpeg', 'mpg']);
+const PLAYABLE = new Set(['mp4', 'm4v', 'mov', 'webm', 'mkv', '3gp']);
+export const isVideoName = name => VIDEO.has(ext(name || ''));
+export const isPlayableVideoName = name => PLAYABLE.has(ext(name || ''));
+export const isImageName = name => ['png', 'jpg', 'jpeg', 'gif', 'webp'].includes(ext(name || ''));
+const MIME = {
+  pdf: 'application/pdf', txt: 'text/plain', log: 'text/plain', md: 'text/markdown', csv: 'text/csv', tsv: 'text/tab-separated-values',
+  json: 'application/json', xml: 'application/xml', html: 'text/html', htm: 'text/html', rtf: 'application/rtf', doc: 'application/msword',
+  docx: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document', xls: 'application/vnd.ms-excel',
+  xlsx: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', ppt: 'application/vnd.ms-powerpoint',
+  pptx: 'application/vnd.openxmlformats-officedocument.presentationml.presentation', odt: 'application/vnd.oasis.opendocument.text',
+  ods: 'application/vnd.oasis.opendocument.spreadsheet', epub: 'application/epub+zip', zip: 'application/zip', mp3: 'audio/mpeg',
+  mp4: 'video/mp4', m4v: 'video/mp4', mov: 'video/quicktime', webm: 'video/webm', mkv: 'video/x-matroska', avi: 'video/x-msvideo',
+  '3gp': 'video/3gpp', wmv: 'video/x-ms-wmv', flv: 'video/x-flv', mpeg: 'video/mpeg', mpg: 'video/mpeg',
+  png: 'image/png', jpg: 'image/jpeg', jpeg: 'image/jpeg', gif: 'image/gif', webp: 'image/webp',
+};
+export const mimeTypeForName = name => MIME[ext(name || '')] || 'application/octet-stream';
+const randomId = () => [...crypto.getRandomValues(new Uint8Array(12))].map(b => b.toString(16).padStart(2, '0')).join('');
+
+export async function uploadFile(file, folderId) {
+  const name = file.name || 'file', e = ext(name), video = VIDEO.has(e);
+  const path = video ? `library_${uid()}_${Date.now()}_${randomId()}.${e}` : `${uid()}/${randomId()}${e ? `.${e}` : ''}`;
+  const body = await put(video ? 'image-post' : 'cloud-files', path, file, mimeTypeForName(name), {
+    'x-file-name': encodeURIComponent(name), ...(folderId ? { 'x-folder-id': folderId } : {}),
+  });
+  return body.file;
+}
+
+// Upload file in Cloud Service and the pickers: images keep the image
+// flow (thumbnail), unplayable video formats are refused like in the app.
+export async function uploadAny(file, folderId) {
+  const name = file.name || '';
+  if (isImageName(name) || (file.type || '').startsWith('image/') && !isVideoName(name)) {
+    if (file.size > MAX_IMAGE_BYTES) throw new Error('too large');
+    return uploadImage(file, folderId);
+  }
+  if (isVideoName(name) && !isPlayableVideoName(name)) throw new Error('video format');
+  if (file.size > MAX_FILE_BYTES) throw new Error('too large');
+  return uploadFile(file, folderId);
+}
+
+// Share links (CloudStorage.share + cloudShareMarkdown).
+export async function share(fileIds = [], folderIds = []) {
+  const { data, error } = await sb.rpc('create_cloud_share', { p_file_ids: fileIds, p_folder_ids: folderIds });
+  if (error) throw error;
+  return data;
+}
+export const shareMarkdown = (tok, name, folder) => `[${folder ? '📁' : '🔗'} ${String(name || '').replace(/[[\]\n]/g, ' ').trim()}](https://shesayllc.com/file.html?s=${tok})`;
+
+// MediaStorage.createSignedUrls: a time-limited link to a private file.
+export async function signedUrl(bucket, path, expiresIn = 3600) {
+  const res = await fetch(`${MEDIA}/api/sign`, {
+    method: 'POST', headers: { Authorization: `Bearer ${await token()}`, 'Content-Type': 'application/json' },
+    body: JSON.stringify({ bucket, paths: [path], expiresIn }),
+  });
+  const json = await res.json().catch(() => ({}));
+  const url = (json.results || []).find(r => r.path === path)?.signedUrl;
+  if (!res.ok || !url) throw new Error(json.error || 'sign failed');
+  return url;
+}
+
+export async function moveItems(fileIds, folderIds, targetFolderId) {
+  const { error } = await sb.rpc('move_cloud_items', { p_file_ids: fileIds, p_folder_ids: folderIds, p_target_folder_id: targetFolderId || null });
+  if (error) throw error;
+}
+export async function renameItem(kind, id, name) {
+  const { error } = await sb.rpc('rename_cloud_item', { p_kind: kind, p_id: String(id), p_name: name });
+  if (error) throw error;
 }
