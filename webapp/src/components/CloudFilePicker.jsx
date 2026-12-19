@@ -3,7 +3,7 @@ import { t } from '../i18n.js';
 import { Icon } from '../icons.jsx';
 import { Sheet } from './Sheet.jsx';
 import { toast } from '../ui.js';
-import { loadCloud, uploadAny, share, shareMarkdown, cloudError, isImage, fileName, formatBytes, thumbOf, PAID_BUCKET } from '../cloud.js';
+import { loadCloud, uploadAny, share, shareMarkdown, cloudError, isImage, fileName, formatBytes, thumbOf, PAID_BUCKET, FILE_ACCEPT } from '../cloud.js';
 import { folderName } from '../pages/Cloud.jsx';
 
 // Insert file (post_editor_tools.dart insertFile + showCloudStoragePicker):
@@ -67,7 +67,7 @@ export function CloudFilePicker({ onClose, onPick }) {
       <div class="picker-tools">
         <button class="pill-btn ghost" disabled={busy} onClick={() => input.current.click()}>{t('uploadFileAction')}</button>
         {busy && <span class="spinner small" />}
-        <input ref={input} type="file" multiple hidden onChange={upload} />
+        <input ref={input} type="file" multiple accept={FILE_ACCEPT} hidden onChange={upload} />
       </div>
       {!data ? <div class="page-loading small"><span class="spinner" /></div> : <>
         {path.length > 0 && (

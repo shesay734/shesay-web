@@ -4,7 +4,9 @@ import { sb, session, loginUrl } from '../sb.js';
 import { Avatar } from '../components/Avatar.jsx';
 import { PostCard } from '../components/PostCard.jsx';
 import { Icon } from '../icons.jsx';
-import { loadVerdicts, currentUrl } from '../media.js';
+import { loadVerdicts, currentUrl, mediaView } from '../media.js';
+import { FabBar } from '../components/FabBar.jsx';
+import { profileAccent } from '../accent.js';
 import { listImageUrls } from '../format.js';
 
 // l10n: report daily publication
@@ -20,6 +22,10 @@ export default function Profile({ id }) {
   const [failed, setFailed] = useState(false);
   const [following, setFollowing] = useState(false);
   const [copied, setCopied] = useState(false);
+  // The background picture and its colour (item 358's Profile color, or the
+  // colour read from the picture), shown together once both are ready, as
+  // in the app; null = no background.
+  const [bg, setBg] = useState(null);
   const loading = useRef({});
   const sentinel = useRef(null);
   const uid = session()?.user?.id || null;
@@ -51,6 +57,21 @@ export default function Profile({ id }) {
   }
 
   useEffect(() => { setHeader(null); setLists({}); load('report', true); }, [id]);
+  useEffect(() => {
+    setBg(null);
+    const raw = header?.profile?.background_image_url;
+    if (!raw || !raw.trim()) return;
+    const url = currentUrl(raw.trim());
+    let live = true;
+    (async () => {
+      await loadVerdicts([url]);
+      // Not visible to this reader (e.g. still in review): no background.
+      if (!live || mediaView(url) === 'hidden') return;
+      const accent = await profileAccent(url, header.profile.profile_color);
+      if (live && accent) setBg({ url, ...accent });
+    })();
+    return () => { live = false; };
+  }, [header]);
   useEffect(() => { if (header && !lists[tab]) load(tab, true); }, [tab, header]);
   useEffect(() => {
     const node = sentinel.current;
@@ -75,20 +96,22 @@ export default function Profile({ id }) {
   const list = lists[tab];
   return (
     <div class="profile-page">
-      <header class="profile-head">
+      <header class={`profile-head${bg ? ' has-bg' : ''}${bg?.dark ? ' dark' : ''}`}>
+        {bg && <img class="profile-bg" src={bg.url} alt="" crossOrigin="anonymous" />}
+        {bg?.color && <span class="profile-bg-fade" style={{ background: `linear-gradient(to top, ${bg.color}, ${bg.color}00)` }} />}
         <Avatar url={p.avatar_url} size={84} border />
         <div class="profile-who">
           <div class="profile-name">
             {p.nickname || t('anonymousAuthor')}
             <button class="icon-btn" aria-label="Copy" onClick={() => { navigator.clipboard?.writeText(p.nickname || ''); setCopied(true); setTimeout(() => setCopied(false), 1500); }}>
-              <Icon name={copied ? 'check' : 'copy'} size={17} color="#757575" />
+              <Icon name={copied ? 'check' : 'copy'} size={17} color={bg?.dark ? 'rgba(255,255,255,.7)' : '#757575'} />
             </button>
           </div>
           <div class="profile-followers">{t('followerCount', { count: header.follower_count || 0 })}</div>
         </div>
         {id !== uid && <button class={`follow-btn${following ? ' on' : ''}`} onClick={follow}>{following ? t('followed') : t('follow')}</button>}
       </header>
-      <p class="profile-bio">{p.bio || t('authorNoBio')}</p>
+      <p class={`profile-bio${bg ? ' has-bg' : ''}${bg?.dark ? ' dark' : ''}`} style={bg ? { background: bg.color || '#fff' } : null}>{p.bio || t('authorNoBio')}</p>
       <nav class="tabs">
         {TABS.map(([k, label]) => <button key={k} class={tab === k ? 'on' : ''} onClick={() => setTab(k)}>{t(label)}</button>)}
       </nav>
@@ -101,10 +124,7 @@ export default function Profile({ id }) {
       ))}
       <div ref={sentinel} class="feed-end">{list?.more && <span class="spinner small" />}</div>
       {id === uid && (
-        <div class="page-bar">
-          <a class="capsule" href="#/dashboard">{t('authorDashboard')}</a>
-          <a class="capsule" href="#/drafts">{t('drafts')}</a>
-        </div>
+        <FabBar primary={[{ label: t('authorDashboard'), href: '#/dashboard' }, { label: t('drafts'), href: '#/drafts' }]} />
       )}
     </div>
   );

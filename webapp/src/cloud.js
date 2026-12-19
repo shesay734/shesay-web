@@ -118,6 +118,11 @@ const MIME = {
   png: 'image/png', jpg: 'image/jpeg', jpeg: 'image/jpeg', gif: 'image/gif', webp: 'image/webp',
 };
 export const mimeTypeForName = name => MIME[ext(name || '')] || 'application/octet-stream';
+// Upload file: documents only, so Android Chrome opens the file picker.
+// With no accept list (or any image, video or audio type in it) Chrome asks
+// for the camera and microphone and offers the camera first; pictures and
+// videos have their own Upload media.
+export const FILE_ACCEPT = 'application/*,text/*,.pdf,.doc,.docx,.xls,.xlsx,.ppt,.pptx,.odt,.ods,.rtf,.txt,.md,.log,.csv,.tsv,.json,.xml,.html,.htm,.epub,.zip';
 const randomId = () => [...crypto.getRandomValues(new Uint8Array(12))].map(b => b.toString(16).padStart(2, '0')).join('');
 
 export async function uploadFile(file, folderId) {

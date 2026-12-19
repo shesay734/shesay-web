@@ -1,6 +1,6 @@
-import { useEffect, useState } from 'preact/hooks';
-import { t } from '../../i18n.js';
-import { sb } from '../../sb.js';
+import { useEffect, useRef, useState } from 'preact/hooks';
+import { t, lang } from '../../i18n.js';
+import { sb, uid } from '../../sb.js';
 import { currentUrl } from '../../media.js';
 import { toast } from '../../ui.js';
 import { Field } from '../../components/Field.jsx';
@@ -16,6 +16,122 @@ import { Sheet } from '../../components/Sheet.jsx';
 const TYPES = [['novel', 'novel'], ['report_collection', 'reportCollection'], ['gallery', 'imageCollection'], ['forum', 'forum']];
 const SUBMIT = [['owner_only', 'submitOnlySelf'], ['invite_only', 'submitInvite'], ['all_review', 'submitAllReview'], ['all_direct', 'submitDirectPublish']];
 const fail = error => error?.message || t('opFailed');
+// l10n: legalVersionChanged legalConsentError
+
+// AuthorTermsGate: the current Author Terms, asked for here only when a
+// revised version came out after the member last agreed.
+async function currentAuthorTerms() {
+  const res = await fetch(`/legal/index.json?t=${Date.now()}`);
+  if (!res.ok) throw new Error('legal index');
+  const entry = (await res.json()).documents.author_terms;
+  const version = entry.versions.find(v => v.version === entry.current);
+  const code = String(lang || 'en').split(/[-_]/)[0];
+  return { version: entry.current, locale: version.locales.includes(code) ? code : 'en' };
+}
+async function agreeAuthorTerms(doc) {
+  const record = () => sb.rpc('select_legal_terms', { target_context: 'publication', target_documents: { author_terms: doc.version }, target_locale: doc.locale });
+  let { data, error } = await record();
+  if (error?.code === '23514') { await sb.functions.invoke('legal-sync').catch(() => {}); ({ data, error } = await record()); }
+  if (error) throw error;
+  const { error: e } = await sb.rpc('confirm_legal_terms', { selection_id: data.id });
+  if (e) throw e;
+}
+const hasAuthorTerms = async () => { const { data, error } = await sb.rpc('has_author_terms_acceptance'); if (error) throw error; return data === true; };
+
+// create_publication_page.dart in create mode (item 360: opened from the
+// Author Dashboard): cover, name, introduction, tags, type, who can submit,
+// who can manage, then Create. The new publication starts delisted.
+export function CreatePublication() {
+  const [form, setForm] = useState({ title: '', content: '', cover: '', tags: [], type: 'novel', submit: 'owner_only', manage: 'owner_only' });
+  const [tag, setTag] = useState('');
+  const [picking, setPicking] = useState(false);
+  const [terms, setTerms] = useState(null); // the revised Author Terms being asked for
+  const busy = useRef(false);
+  const id = useRef(crypto.randomUUID()); // reused for this page, so a repeat tap can't make two
+  const accepted = useRef(null);
+  useEffect(() => { accepted.current = hasAuthorTerms(); accepted.current.catch(() => {}); }, []);
+  const set = patch => setForm(f => ({ ...f, ...patch }));
+  const addTag = () => { const v = tag.trim(); if (v && !form.tags.includes(v)) set({ tags: [...form.tags, v] }); setTag(''); };
+
+  const insert = async () => {
+    const { error } = await sb.from('posts').insert({
+      id: id.current, author_id: uid(), status: 'delisted', title: form.title.trim(), content: form.content.trim(), cover_image_url: form.cover,
+      post_type: 'publication', publication_type: form.type, publication_tags: form.tags, submission_mode: form.submit, management_mode: form.manage,
+    }).select('id').single();
+    // 23505: an earlier tap already created it.
+    if (error && error.code !== '23505') { toast(fail(error)); return; }
+    toast(t('createSuccess'));
+    location.replace(`#/publication/${encodeURIComponent(id.current)}/manage`);
+  };
+  const create = async () => {
+    if (busy.current) return;
+    const title = form.title.trim(), content = form.content.trim();
+    if (!title || !content) { toast(t('publicationNameOrDescriptionMissing')); return; }
+    if (title.length > 60) { toast(t('publicationNameTooLong')); return; }
+    if (!form.cover) { toast(t('uploadCoverRatio')); return; }
+    if (!uid()) { toast(t('signInBeforeCreatePublication')); return; }
+    busy.current = true;
+    try {
+      let ok = false;
+      try { ok = await (accepted.current || hasAuthorTerms()); } catch { /* asked below */ }
+      if (!ok) {
+        try { setTerms(await currentAuthorTerms()); } catch { toast(t('legalLoadError')); }
+        return;
+      }
+      await insert();
+    } finally { busy.current = false; }
+  };
+  const agree = async () => {
+    const doc = terms;
+    setTerms(null);
+    if (busy.current) return;
+    busy.current = true;
+    try {
+      await agreeAuthorTerms(doc);
+      accepted.current = hasAuthorTerms();
+      if (!(await accepted.current)) { toast(t('legalVersionChanged')); return; }
+      await insert();
+    } catch (error) {
+      toast(t(error?.code === '23514' ? 'legalVersionChanged' : 'legalConsentError'));
+    } finally { busy.current = false; }
+  };
+  const row = (label, on, onClick) => (
+    <button key={label} class={`option-row${on ? ' on' : ''}`} onClick={onClick}><span class="round-box" />{label}</button>
+  );
+
+  return (
+    <div class="settings-page pub-settings">
+      <h1 class="page-title">{t('createNewPublication')}</h1>
+      <button class={`cover-pick${form.cover ? ' has' : ''}`} onClick={() => setPicking(true)}>
+        {form.cover ? <img src={currentUrl(form.cover)} alt="" /> : <span>{t('clickUploadCover')}</span>}
+      </button>
+      <div class="pub-form">
+        <Field label={t('publicationName')} value={form.title} maxLength={60} onInput={v => set({ title: v })} />
+        <label class="field-line area"><span class="field-label">{t('publicationIntro')}</span><textarea rows={3} value={form.content} onInput={e => set({ content: e.currentTarget.value })} /></label>
+        <Field label={t('publicationTags')} value={tag} onInput={setTag} onKeyDown={e => { if (e.key === 'Enter') { e.preventDefault(); addTag(); } }}
+          trailing={<button class="tag-add" onClick={addTag}>+</button>} />
+        {form.tags.length > 0 && <div class="tag-chips">{form.tags.map(x => <span key={x} class="tag-chip">{x}<button aria-label="×" onClick={() => set({ tags: form.tags.filter(y => y !== x) })}>×</button></span>)}</div>}
+        <h3 class="pub-section">{t('publicationType')}</h3>
+        {TYPES.map(([k, label]) => row(t(label), form.type === k, () => set({ type: k })))}
+        <h3 class="pub-section">{t('whoCanSubmit')}</h3>
+        {SUBMIT.map(([k, label]) => row(t(label), form.submit === k, () => set({ submit: k })))}
+        <h3 class="pub-section">{t('whoCanManage')}</h3>
+        {row(t('submitOnlySelf'), form.manage === 'owner_only', () => set({ manage: 'owner_only' }))}
+        {row(t('inviteManagement'), form.manage === 'invite_only', () => set({ manage: 'invite_only' }))}
+        <div class="pub-actions create">
+          <button class="pill-btn black" onClick={create}>{t('create')}</button>
+        </div>
+      </div>
+      {picking && <CloudPicker max={1} onClose={() => setPicking(false)} onPick={urls => { setPicking(false); if (urls[0]) set({ cover: urls[0] }); }} />}
+      {terms && (
+        <Sheet title={t('authorTermsTitle')} onClose={() => setTerms(null)} onConfirm={agree} confirmLabel={t('legalAgree')}>
+          <p class="sheet-text">{t('authorTermsRevisedNote')}</p>
+          <a class="legal-version-link" href={`https://shesayllc.com/author-terms.html?lang=${terms.locale}`} target="_blank" rel="noopener">{t('legalVersionLabel', { version: terms.version })}</a>
+        </Sheet>
+      )}
+    </div>
+  );
+}
 
 export default function PubSettings({ id }) {
   const [pub, setPub] = useState(null);

@@ -23,6 +23,7 @@ export const routes = [
   { re: /^\/post\/([\w-]+)\/append$/, load: () => import('./pages/Append.jsx'), params: ['postId'] },
   { re: /^\/dashboard(?:\/(earnings))?$/, load: () => import('./pages/Dashboard.jsx'), params: ['view'] },
   { re: /^\/drafts$/, load: () => import('./pages/Drafts.jsx') },
+  { re: /^\/create\/publication$/, load: () => import('./pages/pub/Settings.jsx').then(m => ({ default: m.CreatePublication })) },
   { re: /^\/publication\/([\w-]+)$/, load: () => import('./pages/Publication.jsx'), params: ['id'] },
   { re: /^\/publication\/([\w-]+)\/(toc)$/, load: () => import('./pages/Publication.jsx'), params: ['id', 'view'] },
   { re: /^\/publication\/([\w-]+)\/chapter\/([\w-]+)$/, load: () => import('./pages/Publication.jsx'), params: ['id', 'chapter'] },

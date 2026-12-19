@@ -46,8 +46,9 @@ function Heatmap({ initial }) {
   useEffect(() => { if (!initial) load(ym); }, []);
   const same = (a, b) => a && b && a.getFullYear() === b.getFullYear() && a.getMonth() === b.getMonth() && a.getDate() === b.getDate();
   const stat = (days || []).find(d => same(d.day, selected));
+  const level = d => Math.min(1, Math.max(d.words / 10000, d.images / 100));
   const color = d => {
-    const v = Math.min(1, Math.max(d.words / 10000, d.images / 100));
+    const v = level(d);
     if (v <= 0) return '#ededf0';
     const k = 0.18 + v * 0.82;
     const mix = (a, b) => Math.round(a + (b - a) * k);
@@ -74,7 +75,15 @@ function Heatmap({ initial }) {
         : days.length > 0 && (
           <div class="heatmap-grid">
             {Array.from({ length: leading }, (_, i) => <span key={`e${i}`} />)}
-            {days.map(d => <button key={d.day.toISOString()} class={same(d.day, selected) ? 'on' : ''} style={{ background: color(d) }} aria-label={d.day.toDateString()} onClick={() => setSelected(d.day)} />)}
+            {/* Each square shows its date, as in the app: white on dark purple,
+                bold for the chosen day. */}
+            {days.map(d => {
+              const on = same(d.day, selected);
+              return (
+                <button key={d.day.toISOString()} class={on ? 'on' : ''} aria-label={d.day.toDateString()} onClick={() => setSelected(d.day)}
+                  style={{ background: color(d), color: level(d) > 0.45 ? '#fff' : on ? '#000' : 'rgba(0,0,0,.54)' }}>{d.day.getDate()}</button>
+              );
+            })}
           </div>
         )}
       <div class="heatmap-day">{same(selected, now) ? t('todayLabel') : t('selectedDateLabel', { year: String(selected.getFullYear()), month: String(selected.getMonth() + 1), day: String(selected.getDate()) })}</div>
@@ -145,7 +154,11 @@ export default function Dashboard({ view }) {
       {row(t('identityProfile'))}
       {row(t('monthlyPlanManagement'))}
       <div class="dash-heatmap"><Heatmap initial={data.daily_stats} /></div>
-      <h2 class="dash-section">{t('publication')}</h2>
+      {/* Item 360: Create publication sits right of the Publications title. */}
+      <div class="dash-section-row">
+        <h2 class="dash-section">{t('publication')}</h2>
+        <a class="dash-create" href="#/create/publication">{t('createNewPublication')}</a>
+      </div>
       {(data.publications || []).map(p => {
         const cover = p.cover_image_url && !p.cover_image_deleted ? currentUrl(p.cover_image_url) : null;
         return (

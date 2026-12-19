@@ -4,6 +4,7 @@ import { sb, uid } from '../sb.js';
 import { go } from '../router.js';
 import { Avatar } from '../components/Avatar.jsx';
 import { relativeTime } from '../format.js';
+import { noticeTitle, noticeContent } from '../notificationL10n.js';
 
 // messages_page.dart: Alerts / Updates / Interactions. Alerts stack by title,
 // Updates by kind, Interactions by sender; opening a stack lists it.
@@ -64,8 +65,8 @@ export default function Notifications() {
     const size = stacked ? byKey[stackKey(m)].length : 1;
     const unread = stacked ? byKey[stackKey(m)].filter(x => !x.is_read).length : (m.is_read ? 0 : 1);
     const onClick = () => (size > 1 ? (setOpen(stackKey(m)), markRead(byKey[stackKey(m)].map(x => x.id))) : openMessage(m));
-    const title = m.type === 'system' ? (m.title?.trim() || t('systemNotice')) : m.type === 'tracking' ? t('trackingUpdates') : (p.sender_nickname || t('user'));
-    const text = m.type === 'tracking' ? trackingSentence(p) : m.content || '';
+    const title = m.type === 'system' ? (noticeTitle(m.title?.trim() || '') || t('systemNotice')) : m.type === 'tracking' ? t('trackingUpdates') : (p.sender_nickname || t('user'));
+    const text = m.type === 'tracking' ? trackingSentence(p) : noticeContent(m.content || '');
     return (
       <button key={m.id} class="note-row" onClick={onClick}>
         {m.type === 'interaction' && <Avatar url={p.sender_avatar} size={36} />}
@@ -82,7 +83,7 @@ export default function Notifications() {
     <div>
       <h1 class="page-title">{t('notificationTitle')}</h1>
       <div class="tabs">{TABS.map(([k, label]) => <button key={k} class={tab === k ? 'on' : ''} onClick={() => { setTab(k); setOpen(null); }}>{t(label)}</button>)}</div>
-      {open && <button class="stack-back link" onClick={() => setOpen(null)}>{rows[0] ? (rows[0].type === 'system' ? rows[0].title || t('systemNotice') : rows[0].type === 'tracking' ? t('trackingUpdates') : rows[0].action_payload?.sender_nickname) : ''} · {rows.length}</button>}
+      {open && <button class="stack-back link" onClick={() => setOpen(null)}>{rows[0] ? (rows[0].type === 'system' ? noticeTitle(rows[0].title?.trim() || '') || t('systemNotice') : rows[0].type === 'tracking' ? t('trackingUpdates') : rows[0].action_payload?.sender_nickname) : ''} · {rows.length}</button>}
       {!rows.length && <p class="empty">{failed ? t('loadFailed') : t('noMessages')}</p>}
       {rows.map(m => row(m, !open))}
     </div>

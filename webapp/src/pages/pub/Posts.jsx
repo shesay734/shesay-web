@@ -2,7 +2,8 @@ import { useEffect, useRef, useState } from 'preact/hooks';
 import { t } from '../../i18n.js';
 import { sb, session } from '../../sb.js';
 import { relativeTime } from '../../format.js';
-import { currentUrl, loadVerdicts } from '../../media.js';
+import { currentUrl, loadVerdicts, mediaView } from '../../media.js';
+import { profileAccent } from '../../accent.js';
 import { listImageUrls } from '../../format.js';
 import { PostCard } from '../../components/PostCard.jsx';
 import { PubBar } from '../../components/PubBar.jsx';
@@ -33,6 +34,9 @@ export default function PostsReader({ id, type }) {
   const [sort, setSort] = useState('latest');
   const [openFolder, setOpenFolder] = useState(null);
   const [tab, setTab] = useState(null);
+  // forum_reader_page.dart: the background and the colour read from it,
+  // shown together; null = no background (none, hidden or broken).
+  const [bg, setBg] = useState(null);
   const paging = useRef({ offset: 0, more: true, busy: false });
   const sentinel = useRef(null);
 
@@ -52,13 +56,17 @@ export default function PostsReader({ id, type }) {
     setFailed(false);
     try {
       const signedIn = !!session();
-      const [{ data, error }, contributes, folders] = await Promise.all([
+      const [{ data, error }, contributes, folders, { data: row }] = await Promise.all([
         sb.rpc('get_publication_posts_bundle', { target_publication_id: id, p_post_type: postType, p_author_id: null, p_limit: PAGE }),
         signedIn ? canContribute(id) : Promise.resolve(false),
         loadFolders(id),
+        // The bundle carries only the current title, status and price; the
+        // app has the rest (cover, background, introduction, owner) from the
+        // row it was opened from, so read that row here.
+        sb.from('posts').select('id,title,content,cover_image_url,cover_image_deleted,background_image_url,author_id,publication_type,status,is_paid,price').eq('id', id).maybeSingle(),
       ]);
       if (error || !data?.publication) throw error || new Error('missing');
-      const pub = data.publication;
+      const pub = { ...(row || {}), ...data.publication };
       const first = page(data.page, signedIn);
       paging.current = { offset: first.count, more: first.more, busy: false };
       const whole = pub.is_paid === true && data.has_publication_access === true;
@@ -72,10 +80,25 @@ export default function PostsReader({ id, type }) {
       setState({
         pub, posts: [...first.rows, ...locked], folders, tabs, contributes,
         bookmarked: data.is_bookmarked === true, admin: data.is_publication_admin === true,
+        postCount: Number(data.post_count) || 0,
       });
     } catch (_) { setFailed(true); }
   };
   useEffect(() => { load(); }, [id]);
+  const bgRaw = forum ? (state?.pub?.background_image_url || '').trim() : '';
+  useEffect(() => {
+    setBg(null);
+    if (!bgRaw) return;
+    const url = currentUrl(bgRaw);
+    let live = true;
+    (async () => {
+      await loadVerdicts([url]);
+      if (!live || mediaView(url) === 'hidden') return;
+      const accent = await profileAccent(url, null);
+      if (live && accent) setBg({ url, ...accent });
+    })();
+    return () => { live = false; };
+  }, [bgRaw]);
 
   const more = async () => {
     const p = paging.current;
@@ -141,18 +164,28 @@ export default function PostsReader({ id, type }) {
     location.hash = `/write/${forum ? 'daily' : 'report'}?publication=${encodeURIComponent(pub.id)}${tabPart}${after}`;
   };
   const list = [...pinned, ...regular];
-  const bg = pub.background_image_url ? currentUrl(pub.background_image_url) : null;
   const cover = pub.cover_image_url && !pub.cover_image_deleted ? currentUrl(pub.cover_image_url) : null;
 
   return (
     <div class="pub-page">
       {forum ? (
         <>
-          <header class={`forum-head${bg ? ' has-bg' : ''}`} style={bg ? { backgroundImage: `linear-gradient(to bottom, rgba(255,255,255,0) 40%, #fff), url("${bg}")` } : null}>
-            <span class="forum-cover">{cover ? <img src={cover} alt="" /> : null}</span>
-            <h1 class="forum-title">{pub.title || t('forum')}</h1>
+          {/* As the app: a 220 px header with the background faded into its
+              own colour, the cover at its own proportions and the title with
+              the post count at its foot; the introduction on that colour;
+              white text on a dark colour. */}
+          <header class={`forum-head${bg?.dark ? ' dark' : ''}`}>
+            {bg && <img class="cover-bg" src={bg.url} alt="" crossOrigin="anonymous" />}
+            {bg?.color && <span class="cover-bg-fade" style={{ background: `linear-gradient(to top, ${bg.color}, ${bg.color}00)` }} />}
+            <div class="forum-row">
+              <span class="forum-cover">{cover ? <img src={cover} alt="" /> : null}</span>
+              <div class="forum-who">
+                <h1 class="forum-title">{pub.title || t('forum')}</h1>
+                <div class="forum-count">{t('folderItemsPosts', { count: state.postCount })}</div>
+              </div>
+            </div>
           </header>
-          {pub.content && <p class="forum-intro">{pub.content}</p>}
+          <p class={`forum-intro${bg?.dark ? ' dark' : ''}`} style={bg ? { background: bg.color || '#fff' } : null}>{pub.content || ''}</p>
           <nav class="tabs scroll">{state.tabs.map(x => <button key={x.id ?? ''} class={(x.id ?? '') === (tab ?? '') ? 'on' : ''} onClick={() => { setTab(x.id ?? ''); setOpenFolder(null); }}>{isAllTab(x) ? t('feedAll') : x.title}</button>)}</nav>
         </>
       ) : (

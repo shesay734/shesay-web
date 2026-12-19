@@ -10,7 +10,7 @@ import { FabBar } from '../components/FabBar.jsx';
 import { ToggleTile } from '../components/Toggle.jsx';
 import { ask, choose, form, sheet } from '../components/dialogs.jsx';
 import { matchesContentSearch } from '../search.js';
-import { loadCloud, uploadAny, createFolder, deleteItems, cloudError, isImage, fileName, formatBytes, thumbOf, PAID_BUCKET, MEDIA, token, share, signedUrl, moveItems, renameItem } from '../cloud.js';
+import { loadCloud, uploadAny, createFolder, deleteItems, cloudError, isImage, fileName, formatBytes, thumbOf, PAID_BUCKET, MEDIA, token, share, signedUrl, moveItems, renameItem, FILE_ACCEPT } from '../cloud.js';
 
 // l10n: deleteImageFailed movedIntoGroup nameUpdated deleted
 // l10n: cloudFolderShared drafts cloudFolderImages cloudFolderVideos cloudFolderDocuments cloudFolderOther report daily novel publication
@@ -99,6 +99,79 @@ function ExpiryPicker({ current, done }) {
   );
 }
 
+// media_usage.dart: older records may repeat a target; kinds come from the
+// server in English; titles are post text without links and marks.
+const uniqueUsage = rows => {
+  const seen = new Set();
+  return (Array.isArray(rows) ? rows : []).filter(r => {
+    const key = `${r?.kind || ''}\u0000${r?.item_id ?? r?.title ?? ''}`;
+    if (!r || seen.has(key)) return false;
+    seen.add(key);
+    return true;
+  });
+};
+const usageKind = kind => {
+  switch (kind) {
+    case 'Daily post': return t('dailyPostLabel');
+    case 'Report': return t('report');
+    case 'Publication': return t('publication');
+    case 'Avatar': return t('usageAvatar');
+    case 'Profile background': return t('profileBackground');
+    case 'Group avatar': return t('usageGroupAvatar');
+    case 'Group background': return t('roomBackground');
+    case 'Group chat': return t('usageGroupChat');
+    default: return kind || '';
+  }
+};
+const plainUsageTitle = text => String(text || '')
+  .replace(/!\[[^\]]*\]\([^)]*\)/g, '')
+  .replace(/\[([^\]]*)\]\([^)]*\)/g, '$1')
+  .replace(/https?:\/\/\S+/g, '')
+  .replace(/<[^>]+>/g, '')
+  .replace(/^\s{0,3}(#{1,6}|>|[-*+]|\d+\.)\s+/gm, '')
+  .replace(/(\*\*|__|~~|\*|`)/g, '')
+  .replace(/(^|\s)#{1,6}(?=\s|$)/g, ' ')
+  .replace(/\s+/g, ' ').trim();
+// cloudFileViewable without .docx, which a browser can't show; paid files
+// never open in the browser.
+const BROWSER_VIEWABLE = new Set(['pdf', 'txt', 'md', 'log', 'json', 'xml', 'html', 'htm', 'csv', 'tsv']);
+const extOf = name => { const i = name.lastIndexOf('.'); return i < 0 ? '' : name.slice(i + 1).toLowerCase(); };
+const viewable = f => f.bucket_id !== PAID_BUCKET && (isImage(f) || (f.kind === 'video' && !!f.public_url) || BROWSER_VIEWABLE.has(extOf(fileName(f))));
+
+// showCloudFileUsage: tapping a file shows where it is used, with Preview
+// (greyed for files the browser can't show).
+function UsageSheet({ file, onClose }) {
+  const image = isImage(file);
+  const rows = uniqueUsage(file.__usage);
+  const enabled = viewable(file);
+  const preview = async () => {
+    const win = window.open('', '_blank');
+    onClose();
+    try {
+      const url = file.public_url || await signedUrl(file.bucket_id, file.object_path);
+      if (win) { win.opener = null; win.location.href = url; }
+    } catch (e) { win?.close(); toast(t(cloudError(e))); }
+  };
+  return (
+    <div class="sheet-backdrop" onClick={onClose}>
+      <div class="sheet" role="dialog" aria-modal="true" onClick={e => e.stopPropagation()}>
+        <div class="usage-head">
+          <h3 class="sheet-title">{image ? t('imageUsageRecord') : t('cloudFileUsageRecord')}</h3>
+          <button class="usage-preview" disabled={!enabled} onClick={preview}>{t('previewAction')}</button>
+        </div>
+        {!rows.length
+          ? <p class="usage-empty">{image ? t('imageNotUsed') : t('cloudFileNotUsed')}</p>
+          : rows.map((r, i) => (
+            <div class="usage-row" key={i}>
+              <b>{usageKind(r.kind)}</b>
+              <span>{plainUsageTitle(r.title)}</span>
+            </div>
+          ))}
+      </div>
+    </div>
+  );
+}
+
 // media_library_page.dart: space used, folders and files, with the app's
 // FAB menu as the bottom bar. Paid items stay locked here.
 export default function Cloud() {
@@ -111,6 +184,7 @@ export default function Cloud() {
   const [naming, setNaming] = useState(null); // new folder name
   const [busy, setBusy] = useState(false);
   const [query, setQuery] = useState('');
+  const [usageOf, setUsageOf] = useState(null); // the file whose usage sheet is open
   const input = useRef(null);
   const fileInput = useRef(null);
 
@@ -258,7 +332,7 @@ export default function Cloud() {
         </div>
       </div>
       <input ref={input} type="file" accept="image/png,image/jpeg,image/gif,image/webp,video/*" multiple hidden onChange={upload} />
-      <input ref={fileInput} type="file" multiple hidden onChange={uploadFiles} />
+      <input ref={fileInput} type="file" multiple accept={FILE_ACCEPT} hidden onChange={uploadFiles} />
       {busy && <div class="cloud-busy"><span class="spinner small" />{t('uploadingMask')}</div>}
       {results && <div class="crumbs"><button onClick={() => setQuery('')}>{t('cloudStorage')}</button> / {query}</div>}
       {!results && path.length > 0 && (
@@ -282,7 +356,7 @@ export default function Cloud() {
         const created = f.created_at ? new Date(f.created_at) : null;
         const day = created && !isNaN(created) ? `${created.getFullYear()}-${String(created.getMonth() + 1).padStart(2, '0')}-${String(created.getDate()).padStart(2, '0')}` : '';
         return (
-          <div key={f.id} class="cloud-row" onClick={() => managing && toggle(f.id)}>
+          <div key={f.id} class="cloud-row" onClick={() => (managing ? toggle(f.id) : setUsageOf(f))}>
             {tiled(f) && !locked
               ? <span class="cloud-row-thumb">{f.kind === 'video'
                 ? <video src={`${f.public_url}#t=0.1`} preload="metadata" muted playsInline />
@@ -292,10 +366,13 @@ export default function Cloud() {
               <span class="cloud-row-name">{fileName(f)}</span>
               <span class="cloud-row-meta">{[formatBytes(f.size_bytes), day].filter(Boolean).join(' · ')}</span>
             </span>
+            {/* Used somewhere: the app's purple check. */}
+            {uniqueUsage(f.__usage).length > 0 && <span class="cloud-row-used"><Icon name="check" size={20} color="#bb69fb" /></span>}
             {managing && <span class={`pick${picked.has(f.id) ? ' on' : ''}`} />}
           </div>
         );
       })}
+      {usageOf && <UsageSheet file={usageOf} onClose={() => setUsageOf(null)} />}
       {naming !== null && (
         <Sheet title={t('newGroupAction')} onClose={() => setNaming(null)} onConfirm={addFolder}>
           <input class="underline-input" autoFocus maxLength={40} value={naming} placeholder={t('cloudFolderNameHint')} onInput={e => setNaming(e.currentTarget.value)} />
