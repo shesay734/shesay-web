@@ -71,13 +71,16 @@ jobs:
         shell: bash
         run: |
           # Site files: any mention of a server key fails.
-          if grep -RniE 'service[_-]?role|sb_secret_' --include='*.js' --include='*.html' --exclude-dir=vendor .; then
+          # vendor/ (third-party libraries) and web/assets/ (the built web app) are left out here,
+          # because the bundled supabase-js names the "sb_secret_" prefix in its own code.
+          mapfile -t site_files < <(find . -path ./.git -prune -o -path ./vendor -prune -o -path ./web/assets -prune \
+            -o -type f \( -name '*.js' -o -name '*.html' \) -print)
+          if grep -niE 'service[_-]?role|sb_secret_' "${site_files[@]}"; then
             echo "Server-side Supabase credentials must not be committed to the public web app."
             exit 1
           fi
-          # vendor/ holds third-party libraries (supabase-js names the "sb_secret_" prefix in its code),
-          # so there only an actual secret key value fails.
-          if grep -RnoE 'sb_secret_[A-Za-z0-9_-]{16,}' --include='*.js' --include='*.html' vendor; then
+          # Bundled code: a service-role mention or an actual secret key value fails.
+          if grep -RniE 'service[_-]?role|sb_secret_[A-Za-z0-9_-]{16,}' --include='*.js' --include='*.html' vendor web/assets; then
             echo "Server-side Supabase credentials must not be committed to the public web app."
             exit 1
           fi
