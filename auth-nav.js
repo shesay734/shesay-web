@@ -48,11 +48,28 @@
     trigger.setAttribute('aria-expanded', 'false');
   }
 
+  // The menu opens under the button's right edge. On narrow screens the
+  // header wraps and the button can sit near the left edge, so slide the
+  // menu sideways when it would run past either side of the screen.
+  function placeDropdown() {
+    if (dropdown.hidden) return;
+    dropdown.style.right = '';
+    const margin = 8;
+    const viewportWidth = document.documentElement.clientWidth;
+    const rect = dropdown.getBoundingClientRect();
+    let shift = 0;
+    if (rect.left < margin) shift = margin - rect.left;
+    else if (rect.right > viewportWidth - margin) shift = viewportWidth - margin - rect.right;
+    if (shift) dropdown.style.right = -shift + 'px';
+  }
+
   trigger.addEventListener('click', () => {
     const willOpen = dropdown.hidden;
     dropdown.hidden = !willOpen;
     trigger.setAttribute('aria-expanded', String(willOpen));
+    placeDropdown();
   });
+  window.addEventListener('resize', placeDropdown);
   document.addEventListener('click', event => {
     if (!account.contains(event.target)) closeDropdown();
   });
