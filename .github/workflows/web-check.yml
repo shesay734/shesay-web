@@ -71,13 +71,13 @@ jobs:
         shell: bash
         run: |
           # Site files: any mention of a server key fails.
-          if grep -RniE 'service[_-]?role|sb_secret_' --include='*.js' --include='*.html' --exclude-dir=vendor .; then
+          if grep -RniE 'service[_-]?role|sb_secret_' --include='*.js' --include='*.html' --exclude-dir=vendor --exclude='supabase-*.js' .; then
             echo "Server-side Supabase credentials must not be committed to the public web app."
             exit 1
           fi
-          # vendor/ holds third-party libraries (supabase-js names the "sb_secret_" prefix in its code),
-          # so there only an actual secret key value fails.
-          if grep -RnoE 'sb_secret_[A-Za-z0-9_-]{16,}' --include='*.js' --include='*.html' vendor; then
+          # vendor/ and the /web/ app's bundled supabase-js chunk (web/assets/supabase-*.js) hold
+          # third-party code that names the "sb_secret_" prefix, so there only an actual secret key value fails.
+          if grep -RnoE 'sb_secret_[A-Za-z0-9_-]{16,}' --include='*.js' --include='*.html' vendor web/assets/supabase-*.js; then
             echo "Server-side Supabase credentials must not be committed to the public web app."
             exit 1
           fi
