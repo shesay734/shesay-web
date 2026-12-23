@@ -1,0 +1,1 @@
+import{a as e}from"./index-CKJnRowh.js";const s=({label:o,on:n,onChange:r,disabled:c})=>e("label",{class:`round-check${c?" disabled":""}`,children:[e("input",{type:"checkbox",checked:n,disabled:c,onChange:a=>r(a.currentTarget.checked)}),e("span",{class:"round-box"}),o]});export{s as T};

@@ -320,5 +320,14 @@
 "Este archivo ha caducado",
 "No se pudo guardar. Inténtalo de nuevo.",
 "Ir a los comentarios",
-"Descargar la app"
+"Descargar la app",
+"¿Olvidaste la contraseña?",
+"Restablecer contraseña",
+"Introduce tu correo y luego el código que te enviamos y una nueva contraseña.",
+"Nueva contraseña (al menos 6 caracteres)",
+"Vuelve a introducir la nueva contraseña",
+"No ha completado todos los campos obligatorios.",
+"La contraseña debe tener al menos 6 caracteres",
+"Las dos contraseñas introducidas no coinciden",
+"Contraseña restablecida correctamente"
 ]

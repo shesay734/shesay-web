@@ -8,6 +8,7 @@ import { loadVerdicts, currentUrl, mediaView } from '../media.js';
 import { FabBar } from '../components/FabBar.jsx';
 import { profileAccent } from '../accent.js';
 import { listImageUrls } from '../format.js';
+import { toast } from '../ui.js';
 
 // l10n: report daily publication
 const TABS = [['report', 'report'], ['daily', 'daily'], ['publication', 'publication']];
@@ -21,6 +22,8 @@ export default function Profile({ id }) {
   const [lists, setLists] = useState({});
   const [failed, setFailed] = useState(false);
   const [following, setFollowing] = useState(false);
+  const [blocked, setBlocked] = useState(false);
+  const [relBusy, setRelBusy] = useState(false);
   const [copied, setCopied] = useState(false);
   // The background picture and its colour (item 358's Profile color, or the
   // colour read from the picture), shown together once both are ready, as
@@ -40,7 +43,7 @@ export default function Profile({ id }) {
     });
     loading.current[type] = false;
     if (error || !data) { if (!header) setFailed(true); setLists(l => ({ ...l, [type]: { ...cur, more: false, failed: true } })); return; }
-    if (data.profile && !header) { setHeader(data); setFollowing(data.is_following === true); }
+    if (data.profile && !header) { setHeader(data); setFollowing(data.is_following === true); setBlocked(data.is_blocked === true); }
     const rows = [];
     for (const item of data.posts || []) {
       const row = item?.row;
@@ -90,6 +93,24 @@ export default function Profile({ id }) {
     if (error && error.code !== '23505') setFollowing(was);
   }
 
+  // author_profile_page.dart _toggleBlock: blocking also ends following.
+  async function toggleBlock() {
+    if (!uid) { location.href = loginUrl(); return; }
+    if (relBusy) return;
+    setRelBusy(true);
+    const q = sb.from('blocks');
+    const { error } = blocked
+      ? await q.delete().eq('user_id', uid).eq('blocked_author_id', id)
+      : await q.insert({ user_id: uid, blocked_author_id: id });
+    setRelBusy(false);
+    if (error && error.code !== '23505') { toast(t('opFailed')); return; }
+    if (!blocked && following) {
+      setFollowing(false);
+      setHeader(h => ({ ...h, follower_count: Math.max(0, (h.follower_count || 0) - 1) }));
+    }
+    setBlocked(!blocked);
+  }
+
   if (failed) return <p class="empty">{t('loadFailed')}</p>;
   if (!header) return <div class="page-loading"><span class="spinner" /></div>;
   const p = header.profile || {};
@@ -109,7 +130,7 @@ export default function Profile({ id }) {
           </div>
           <div class="profile-followers">{t('followerCount', { count: header.follower_count || 0 })}</div>
         </div>
-        {id !== uid && <button class={`follow-btn${following ? ' on' : ''}`} onClick={follow}>{following ? t('followed') : t('follow')}</button>}
+        {id !== uid && !blocked && <button class={`follow-btn${following ? ' on' : ''}`} onClick={follow}>{following ? t('followed') : t('follow')}</button>}
       </header>
       <p class={`profile-bio${bg ? ' has-bg' : ''}${bg?.dark ? ' dark' : ''}`} style={bg ? { background: bg.color || '#fff' } : null}>{p.bio || t('authorNoBio')}</p>
       <nav class="tabs">
@@ -123,8 +144,10 @@ export default function Profile({ id }) {
         </div>
       ))}
       <div ref={sentinel} class="feed-end">{list?.more && <span class="spinner small" />}</div>
-      {id === uid && (
+      {id === uid ? (
         <FabBar primary={[{ label: t('authorDashboard'), href: '#/dashboard' }, { label: t('drafts'), href: '#/drafts' }]} />
+      ) : (
+        <FabBar primary={[{ label: blocked ? t('unblock') : t('block'), onClick: toggleBlock, disabled: relBusy }]} />
       )}
     </div>
   );

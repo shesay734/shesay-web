@@ -492,3 +492,4 @@ button.button, a.button {
 a, a:hover, a:focus-visible { text-decoration-color: currentColor; }
 
 .auth-google { width:100%; min-height:42px; margin-top:12px; gap:10px; }
+.auth-forgot { min-height: 0; margin: 8px 0 0; text-align: right; }

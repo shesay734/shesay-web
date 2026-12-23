@@ -37,6 +37,7 @@
         <div id="passwordField">
           <label for="password">Password</label>
           <input id="password" type="password" autocomplete="current-password" required minlength="6" maxlength="16" placeholder="6–16 characters, no spaces">
+          <p class="auth-note auth-forgot"><a id="forgotLink" href="#recover">Forgot password?</a></p>
         </div>
 
         <div id="captchaArea" class="captcha-area">
@@ -50,10 +51,16 @@
             <input id="code" type="text" inputmode="numeric" autocomplete="one-time-code" maxlength="8" placeholder="Enter the code from your email">
             <button id="sendCode" class="button ghost" type="button">Send code</button>
           </div>
+          <div id="recoverFields" class="hidden">
+            <label for="newPassword">New password (at least 6 characters)</label>
+            <input id="newPassword" type="password" autocomplete="new-password" minlength="6">
+            <label for="confirmNewPassword">Re-enter new password</label>
+            <input id="confirmNewPassword" type="password" autocomplete="new-password" minlength="6">
+          </div>
           <p id="registrationNote" class="auth-note">The code confirms email ownership. If this email already has an account, you can keep it or permanently delete it before creating a new one.</p>
         </div>
 
-        <label class="consent-row" for="consent">
+        <label id="consentRow" class="consent-row" for="consent">
           <input id="consent" type="checkbox">
           <span><span>I have read and agree to</span><span class="consent-gap"> </span><a href="terms-of-service.html" target="_blank" rel="noopener">Terms of Service</a><span class="consent-sep">, </span><a href="privacy-policy.html" target="_blank" rel="noopener">Privacy Policy</a><span class="consent-sep">, </span><a href="cookie-policy.html" target="_blank" rel="noopener">Cookie Policy</a><span class="consent-sep">, </span><a href="dmca-notice.html" target="_blank" rel="noopener">DMCA Notice</a><span>, and</span><span class="consent-gap"> </span><a href="author-terms.html" target="_blank" rel="noopener">Author Terms of Service</a></span>
         </label>
@@ -91,6 +98,8 @@
       ? 'register'
       : location.hash === '#code'
       ? 'otp'
+      : location.hash === '#recover'
+      ? 'recover'
       : 'login';
     let challengeId = null;
     let captchaWidget = null;
@@ -187,32 +196,44 @@
     function render() {
       const registering = mode === 'register';
       const codeLogin = mode === 'otp';
+      // Forgot password (forgot_password_page.dart): email, human check,
+      // emailed code, then the new password twice.
+      const recovering = mode === 'recover';
       $('loginTab').classList.toggle('active', !registering);
       $('otpLoginTab').classList.toggle('active', codeLogin);
       $('passwordLoginTab').classList.toggle('active', mode === 'login');
       setPressed('otpLoginTab', codeLogin);
       setPressed('passwordLoginTab', mode === 'login');
-      $('loginMethod').classList.toggle('hidden', registering);
+      $('loginMethod').classList.toggle('hidden', registering || recovering);
       $('registrationNote').classList.toggle('hidden', !registering);
       $('registerTab').classList.toggle('active', registering);
       $('title').textContent = registering
         ? 'Create your account'
+        : recovering
+        ? 'Reset password'
         : codeLogin
         ? 'Log in with email code'
         : 'Welcome back';
       $('subtitle').textContent = registering
         ? 'Create a SheSay account with your email.'
+        : recovering
+        ? 'Enter your email, then the code we send you and a new password.'
         : codeLogin
         ? 'Use a verification code sent to your email.'
         : (returnTo.includes('help-feedback.html') ? 'Log in to chat with SheSay support.' : 'Log in to view your USD wallet balance on the web.');
       $('nicknameField').classList.toggle('hidden', !registering);
-      $('googleLogin').classList.toggle('hidden', registering);
-      $('passwordField').classList.toggle('hidden', codeLogin);
-      $('password').required = !codeLogin;
-      $('verifyFields').classList.toggle('hidden', !registering && !codeLogin);
+      $('googleLogin').classList.toggle('hidden', registering || recovering);
+      $('passwordField').classList.toggle('hidden', codeLogin || recovering);
+      $('forgotLink').parentElement.classList.toggle('hidden', mode !== 'login');
+      $('password').required = !codeLogin && !recovering;
+      $('verifyFields').classList.toggle('hidden', !registering && !codeLogin && !recovering);
+      $('recoverFields').classList.toggle('hidden', !recovering);
+      $('consentRow').classList.toggle('hidden', recovering);
       $('password').autocomplete = registering ? 'new-password' : 'current-password';
       $('submit').textContent = registering
         ? 'Sign up'
+        : recovering
+        ? 'Reset password'
         : codeLogin
         ? 'Log in with code'
         : (returnTo.includes('help-feedback.html') ? 'Log in and contact support' : 'Log In');
@@ -227,7 +248,7 @@
       history.replaceState(
         null,
         '',
-        nextMode === 'register' ? '#register' : nextMode === 'otp' ? '#code' : '#login',
+        nextMode === 'register' ? '#register' : nextMode === 'otp' ? '#code' : nextMode === 'recover' ? '#recover' : '#login',
       );
       render();
     }
@@ -315,7 +336,7 @@
         ? await SheSay.fusion('startEmailRegistration', { email })
         : null;
       try {
-        await SheSay.sendCode({ email, purpose: mode === 'register' ? 'signup' : 'login', captchaToken: token });
+        await SheSay.sendCode({ email, purpose: mode === 'register' ? 'signup' : mode === 'recover' ? 'recovery' : 'login', captchaToken: token });
       } catch (error) {
         if (error.code === 'cooldown') startResendWait(error.retryAfter || 60);
         // A code may already be on its way: a resend refused for the
@@ -357,6 +378,28 @@
       }
       await finish();
     }
+    // Forgot password: the code signs the account in, the new password is
+    // saved, then it signs out again and the visitor logs in with it, as in
+    // the app. Same password rule as the app's reset page (at least 6).
+    async function resetPassword() {
+      const email = $('email').value.trim();
+      const code = $('code').value.trim();
+      const password = $('newPassword').value.trim();
+      const confirmPassword = $('confirmNewPassword').value.trim();
+      if (!email || !code || !password || !confirmPassword) throw new Error('You have not filled in all the required fields.');
+      if (password.length < 6) throw new Error('Password must be at least 6 characters');
+      if (password !== confirmPassword) throw new Error('The two passwords entered do not match');
+      const { error } = await sb.auth.verifyOtp({ email, token: code, type: 'email' });
+      if (error) throw error;
+      const { error: updateError } = await sb.auth.updateUser({ password });
+      if (updateError) throw updateError;
+      await sb.auth.signOut({ scope: 'local' });
+      resendIn = 0;
+      setMode('login');
+      $('email').value = email;
+      showNotice('Password reset successfully', 'success');
+    }
+    $('forgotLink').onclick = event => { event.preventDefault(); setMode('recover'); };
     $('loginTab').onclick = () => setMode('login');
     $('passwordLoginTab').onclick = () => setMode('login');
     $('otpLoginTab').onclick = () => setMode('otp');
@@ -368,7 +411,7 @@
     };
     $('form').onsubmit = async event => {
       event.preventDefault();
-      if (!consentGiven()) return;
+      if (mode !== 'recover' && !consentGiven()) return;
       const button = $('submit'); button.disabled = true;
       showNotice('Processing securely…');
       try {
@@ -382,6 +425,8 @@
           await finish();
         } else if (mode === 'otp') {
           await verifyOtpLogin();
+        } else if (mode === 'recover') {
+          await resetPassword();
         } else {
           await verifyRegistration();
         }
