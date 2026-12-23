@@ -1,0 +1,58 @@
+import { sb } from './sb.js';
+
+// post_hashtags.dart: `#text` (or `＃text`) is a tag, by the same rule as the
+// database's private.post_hashtags. activeHashtagQuery gives the tag being
+// typed at the caret (its # position and the text after it), or null.
+const TAG_CHAR = /^[\p{L}\p{N}\p{M}_-]$/u;
+const BLOCKED_BEFORE = /^[A-Za-z0-9_#＃&/\\]$/;
+export function activeHashtagQuery(text, caret) {
+  if (caret < 1 || caret > text.length) return null;
+  const chars = [...text.slice(0, caret)];
+  let i = chars.length;
+  while (i > 0 && TAG_CHAR.test(chars[i - 1])) i--;
+  if (i < 1) return null;
+  const hash = chars[i - 1];
+  if (hash !== '#' && hash !== '＃') return null;
+  if (i >= 2 && BLOCKED_BEFORE.test(chars[i - 2])) return null;
+  const query = chars.slice(i).join('');
+  if (query.startsWith('-')) return null;
+  return { start: chars.slice(0, i - 1).join('').length, query };
+}
+
+// HashtagSuggestions: existing tags of listed posts containing the typed
+// text, most used first (get_post_tag_suggestions), kept 3 minutes; empty
+// answers are not kept, so new tags show at once.
+const cache = new Map();
+export async function tagSuggestions(query) {
+  const key = query.toLowerCase();
+  const hit = cache.get(key);
+  if (hit && Date.now() - hit.at < 180000) return hit.items;
+  const { data, error } = await sb.rpc('get_post_tag_suggestions', { p_query: key, p_limit: 10 });
+  if (error) return [];
+  const items = (data || []).filter(r => r && r.tag).map(r => ({ tag: String(r.tag), count: Number(r.use_count) || 0 }));
+  if (items.length) cache.set(key, { at: Date.now(), items });
+  return items;
+}
+export const clearTagCache = () => cache.clear();
+
+// image_layout.dart: several pictures inserted together are shown one under
+// another (vertical), as a horizontal swipe or as a collage. Saved, a block is
+// plain image Markdown wrapped in <!--images:swipe|collage--> … <!--/images-->
+// (vertical is not wrapped); a video is its <!--video:URL--> token.
+export const isVideoUrl = url => /\.(mp4|m4v|mov|webm)(\?|#|$)/i.test(url);
+export function savedImageBlock(urls, layout) {
+  const lines = urls.map(u => (isVideoUrl(u) ? `<!--video:${u}-->` : `![](${u})`)).join('\n');
+  return layout === 'vertical' || urls.length < 2 ? lines : `<!--images:${layout}-->\n${lines}\n<!--/images-->`;
+}
+// Pictures already in a body (for the daily post's 9-picture limit).
+export const countMedia = text => (text.match(/!\[[^\]]*\]\([^)]+\)|<!--video:[^>\s]+-->/g) || []).length;
+
+// insertPostQuote: an in-app article link (https://shesayllc.com/post.html?id=…)
+// becomes a quote card token with the post's id, title and cover.
+export const POST_LINK_PREFIX = 'https://shesayllc.com/post.html?id=';
+export function postQuoteToken(data) {
+  const bytes = new TextEncoder().encode(JSON.stringify(data));
+  let bin = '';
+  bytes.forEach(b => { bin += String.fromCharCode(b); });
+  return `<!--postquote:${btoa(bin).replace(/\+/g, '-').replace(/\//g, '_')}-->`;
+}

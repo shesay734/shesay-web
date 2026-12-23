@@ -989,3 +989,17 @@ main.page > :has(> .fab-bar) > .fab-bar { margin-top: auto; }
 .join-options { display: flex; gap: 34px; }
 .join-option { display: inline-flex; align-items: center; gap: 14px; height: 48px; font-size: 14px; }
 .group-create-actions { display: flex; justify-content: flex-end; margin-top: 30px; }
+/* Write: language versions, # tag menu, layout choice. */
+.write-locales { padding: 0 13px; display: flex; align-items: center; gap: 12px; margin-bottom: 8px; }
+.locale-add { border: 1px solid #ddd; border-radius: 16px; padding: 4px 10px; background: #fff; font: inherit; }
+.locale-tabs { padding: 0 13px; display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 8px; }
+.locale-tab { display: inline-flex; align-items: center; gap: 4px; padding: 3px 10px; border-radius: 14px; background: #f0f2f5; cursor: pointer; font-size: 13px; }
+.locale-tab.on { background: #000; color: #fff; }
+.locale-tab button { border: 0; background: none; color: inherit; cursor: pointer; font-size: 14px; padding: 0 2px; }
+.write-body-wrap { position: relative; }
+.tag-menu { position: absolute; left: 21px; bottom: 8px; z-index: 5; display: flex; flex-direction: column; min-width: 180px; max-height: 240px; overflow-y: auto; background: #fff; border: 1px solid #e6e6e6; border-radius: 8px; box-shadow: 0 4px 16px rgba(0, 0, 0, .12); }
+.tag-menu button { display: flex; justify-content: space-between; gap: 12px; padding: 8px 12px; border: 0; background: none; text-align: left; font: inherit; cursor: pointer; }
+.tag-menu button:hover { background: #f5f5f5; }
+.tag-menu small { color: rgba(0, 0, 0, .45); }
+.layout-options { display: flex; flex-direction: column; }
+.write-tools { flex-wrap: wrap; }
