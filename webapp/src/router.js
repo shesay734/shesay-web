@@ -38,6 +38,7 @@ export const routes = [
   { re: /^\/publication\/([\w-]+)\/review$/, load: () => import('./pages/pub/Review.jsx'), params: ['id'] },
   { re: /^\/scan$/, load: () => import('./pages/Scan.jsx') },
   { re: /^\/about$/, load: () => import('./pages/About.jsx') },
+  { re: /^\/shelf\/(novel|report_collection|gallery|forum)$/, load: () => import('./pages/Shelf.jsx').then(m => ({ default: m.ShelfCategory })), params: ['type'] },
   { re: /^\/message\/([\w-]+)$/, load: () => import('./pages/PrivateMessage.jsx'), params: ['sendId'] },
   { re: /^\/appeal\/([\w-]+)$/, load: () => import('./pages/ContentAppeal.jsx'), params: ['messageId'] },
   { re: /^\/removal\/([\w-]+)$/, load: () => import('./pages/RemovalList.jsx'), params: ['listId'] },
