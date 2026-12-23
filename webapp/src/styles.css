@@ -349,6 +349,28 @@ span.metric { padding: 0; }
 .note-quote { display: block; margin-top: 4px; color: #757575; font-size: 13px; }
 .note-badge { display: inline-block; min-width: 8px; height: 16px; margin-left: 6px; padding: 0 5px; border-radius: 8px; background: #e53935; color: #fff; font-size: 11px; line-height: 16px; vertical-align: middle; }
 .note-badge:empty { width: 8px; height: 8px; min-width: 0; padding: 0; }
+.note-new { display: inline-block; margin-left: 8px; padding: 0 8px; border-radius: 10px; background: #8a3fd1; color: #fff; font-size: 11px; line-height: 18px; vertical-align: middle; }
+.note-actions { display: flex; justify-content: flex-end; margin-top: 8px; }
+.note-action { height: 35px; padding: 0 14px; border-radius: 18px; background: #f5f5f5; font-size: 13px; line-height: 35px; cursor: pointer; }
+/* Internal messages */
+.pm-page { display: flex; flex-direction: column; min-height: 100%; }
+.pm-list { flex: 1; display: flex; flex-direction: column; gap: 8px; padding: 4px 13px 16px; }
+.pm-bubble { align-self: flex-start; max-width: 78%; padding: 9px 14px; border-radius: 18px; background: #f0f2f5; font-size: 14px; white-space: pre-wrap; overflow-wrap: anywhere; }
+.pm-bubble.mine { align-self: flex-end; background: #000; color: #fff; }
+.pm-input { position: sticky; bottom: 0; display: flex; gap: 8px; padding: 8px 13px 16px; background: #fff; }
+.pm-input input { flex: 1; min-width: 0; height: 44px; padding: 0 16px; border: 0; border-radius: 22px; background: #f0f2f5; font-size: 14px; outline: none; }
+.pm-input button { width: 44px; height: 44px; border-radius: 50%; background: #000; display: grid; place-items: center; }
+.pm-input button.off { background: rgba(0,0,0,.38); }
+/* Content appeal / removed-content list */
+.appeal-body { padding: 0 13px; display: flex; flex-direction: column; gap: 10px; font-size: 14px; }
+.appeal-body p { margin: 0; }
+.appeal-body h2 { margin: 10px 0 0; font-size: 14px; }
+.appeal-target { display: block; padding: 12px; border-radius: 8px; background: #f5f5f5; font-size: 13px; line-height: 1.5; white-space: pre-wrap; overflow-wrap: anywhere; }
+.appeal-reason textarea { width: 100%; border: 0; border-bottom: 1px solid #e0e0e0; font: inherit; font-size: 14px; resize: vertical; outline: none; padding: 6px 0; }
+.appeal-body .form-actions { padding: 18px 0 0; }
+.removal-chapter { display: flex; gap: 12px; padding: 8px 13px; font-size: 15px; }
+.removal-images { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; padding: 0 13px; }
+.removal-images img { width: 100%; aspect-ratio: 1; object-fit: cover; border-radius: 8px; }
 .person-row { display: flex; align-items: center; gap: 12px; padding: 10px 13px; }
 .person-main { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 3px; cursor: pointer; }
 .person-main strong { font-size: 15px; font-weight: 400; }
