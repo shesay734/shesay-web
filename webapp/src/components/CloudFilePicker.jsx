@@ -3,7 +3,8 @@ import { t } from '../i18n.js';
 import { Icon } from '../icons.jsx';
 import { Sheet } from './Sheet.jsx';
 import { toast } from '../ui.js';
-import { loadCloud, uploadAny, share, shareMarkdown, cloudError, isImage, fileName, formatBytes, thumbOf, PAID_BUCKET, FILE_ACCEPT } from '../cloud.js';
+import { uploadPicked } from './cloudUpload.jsx';
+import { loadCloud, share, shareMarkdown, cloudError, isImage, fileName, formatBytes, thumbOf, PAID_BUCKET, FILE_ACCEPT } from '../cloud.js';
 import { folderName } from '../pages/Cloud.jsx';
 
 // Insert file (post_editor_tools.dart insertFile + showCloudStoragePicker):
@@ -32,12 +33,9 @@ export function CloudFilePicker({ onClose, onPick, max = 0, videoTokens = false 
     const list = [...e.currentTarget.files];
     e.currentTarget.value = '';
     if (!list.length) return;
-    setBusy(true);
-    const added = [];
-    for (const file of list) {
-      try { const f = await uploadAny(file, folder); if (f?.id) added.push({ id: f.id, folder: false }); }
-      catch (error) { toast(t(cloudError(error))); }
-    }
+    // The app's upload steps (duplicate check, compress question).
+    const stored = await uploadPicked(list, { folder, onJump: setFolder, onBusy: setBusy });
+    const added = stored.filter(f => f?.id).map(f => ({ id: f.id, folder: false }));
     await reload();
     setPicked(p => (max ? [...p, ...added].slice(-max) : [...p, ...added]));
     setBusy(false);

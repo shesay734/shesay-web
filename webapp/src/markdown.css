@@ -84,3 +84,7 @@
 .gallery-viewer-page { flex: 0 0 100%; height: 100%; scroll-snap-align: center; scroll-snap-stop: always; display: flex; align-items: center; justify-content: center; }
 .gallery-viewer-page .gallery-media { width: 100%; height: 100%; background: #000; }
 .gallery-viewer-close { position: absolute; top: 12px; right: 12px; width: 40px; height: 40px; border: 0; border-radius: 50%; background: rgba(255, 255, 255, .15); color: #fff; font-size: 18px; cursor: pointer; }
+/* post_detail_page.dart: a quoted article is a one-line card. */
+.post-quote { display: flex; align-items: center; gap: 10px; margin: 8px 0; padding: 8px; border: 1px solid #e6e6e6; border-radius: 8px; color: inherit; text-decoration: none; background: #fafafa; }
+.post-quote img { width: 48px; height: 48px; object-fit: cover; border-radius: 6px; flex: none; }
+.post-quote span { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

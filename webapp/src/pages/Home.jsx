@@ -5,6 +5,10 @@ import { createFeed } from '../feed.js';
 import { loadVerdicts } from '../media.js';
 import { listImageUrls } from '../format.js';
 import { PostCard } from '../components/PostCard.jsx';
+import { FabBar } from '../components/FabBar.jsx';
+import { Sheet } from '../components/Sheet.jsx';
+import { ToggleTile } from '../components/Toggle.jsx';
+import { Icon } from '../icons.jsx';
 
 // Feed snapshot (feed_grid_view.dart): the first page saved last time shows
 // at once and is replaced when the fresh page arrives. Default feed only.
@@ -98,14 +102,41 @@ function FlowList({ filters, search, header }) {
   );
 }
 
+// main_app_shell.dart _showFeedFilterSheet: Unfinished / Completed (one or
+// the other) and Last week, chosen in a sheet; the chosen ones show as chips
+// that each clear their filter.
+function FilterSheet({ value, onClose, onApply }) {
+  const [v, setV] = useState(value);
+  return (
+    <Sheet title={t('filter')} onClose={onClose} onConfirm={() => onApply(v)}>
+      <div class="filter-options">
+        <ToggleTile label={t('unfinished')} on={!!v.unfinished} onChange={on => setV({ ...v, unfinished: on, completed: on ? false : v.completed })} />
+        <ToggleTile label={t('finished')} on={!!v.completed} onChange={on => setV({ ...v, completed: on, unfinished: on ? false : v.unfinished })} />
+        <ToggleTile label={t('recentWeek')} on={!!v.recentWeek} onChange={on => setV({ ...v, recentWeek: on })} />
+      </div>
+    </Sheet>
+  );
+}
+
 const NO_FILTERS = {};
 // A tab keeps its list once opened, like the app's tab view.
 export default function Home({ tab }) {
   const [seen, setSeen] = useState({ [tab]: true });
+  const [filters, setFilters] = useState(NO_FILTERS);
+  const [filtering, setFiltering] = useState(false);
   useEffect(() => { setSeen(s => (s[tab] ? s : { ...s, [tab]: true })); }, [tab]);
+  const chips = [['unfinished', 'unfinished'], ['completed', 'finished'], ['recentWeek', 'recentWeek']].filter(([k]) => filters[k]);
+  const apply = v => { setFiltering(false); setFilters(v.unfinished || v.completed || v.recentWeek ? v : NO_FILTERS); scrollTo(0, 0); };
   return (
     <div class="home">
-      {seen.flow && <div hidden={tab !== 'flow'}><FlowList filters={NO_FILTERS} /></div>}
+      {seen.flow && <div hidden={tab !== 'flow'}><FlowList filters={filters} /></div>}
+      {tab === 'flow' && chips.length > 0 && (
+        <div class="filter-chips">{chips.map(([k, label]) => (
+          <span key={k} class="filter-chip">{t(label)}<button aria-label={t('remove')} onClick={() => apply({ ...filters, [k]: false })}><Icon name="close" size={15} color="#000" /></button></span>
+        ))}</div>
+      )}
+      {tab === 'flow' && <FabBar primary={[{ label: t('filter'), onClick: () => setFiltering(true) }]} />}
+      {filtering && <FilterSheet value={filters} onClose={() => setFiltering(false)} onApply={apply} />}
       {seen.groups && <div hidden={tab !== 'groups'}><TabLoader load={() => import('./Groups.jsx')} /></div>}
       {seen.shelf && <div hidden={tab !== 'shelf'}><TabLoader load={() => import('./Shelf.jsx')} /></div>}
     </div>

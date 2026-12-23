@@ -8,6 +8,7 @@ import { go } from '../router.js';
 import { session, loginUrl } from '../sb.js';
 import { toggleLike, toggleBookmark } from '../feed.js';
 import { openedPosts, isViewed, onPostPatch } from '../store.js';
+import { needsTranslation, translationByDefault, translate } from '../translate.js';
 
 const isAdminRole = role => role === 'admin' || role === 'super_admin';
 
@@ -36,6 +37,44 @@ export function Metrics({ post, onChange, compact = false }) {
   );
 }
 
+// list_preview_translation.dart previewPart: only what a row can show is
+// translated (about 800 characters, cut at a sentence), never the whole body.
+function previewPart(text, limit = 800) {
+  if (text.length <= limit) return text;
+  const cut = text.slice(0, limit);
+  const end = Math.max(cut.lastIndexOf('\n'), cut.lastIndexOf('. '), cut.lastIndexOf('。'), cut.lastIndexOf('！'), cut.lastIndexOf('？'));
+  return end > limit / 2 ? cut.slice(0, end + 1).trimEnd() : cut;
+}
+
+// Item 188: "Original / Translation" on list rows. The title, the preview
+// and the newest follow-up's preview are translated together; which shows
+// first follows Language and Translation, as in the app.
+function useRowTranslation(post, preview, followUpText) {
+  const title = String(post.title || '');
+  const part = previewPart(preview || '');
+  const foreign = needsTranslation(`${title}\n${part}`);
+  const [original, setOriginal] = useState(!translationByDefault());
+  const [tr, setTr] = useState(null);
+  const [busy, setBusy] = useState(false);
+  useEffect(() => {
+    if (!foreign || original || tr) return;
+    let live = true;
+    setBusy(true);
+    Promise.all([title ? translate(title) : '', part ? translate(part) : '', followUpText ? translate(previewPart(followUpText)) : ''])
+      .then(([tt, tx, tf]) => live && setTr({ title: tt, text: tx, follow: tf }))
+      .catch(() => live && setOriginal(true)).finally(() => live && setBusy(false));
+    return () => { live = false; };
+  }, [foreign, original, post.id]);
+  const shows = foreign && !original && tr;
+  return {
+    foreign, busy, original: !shows,
+    toggle: e => { e.stopPropagation(); setOriginal(!!shows); },
+    title: shows && tr.title.trim() ? tr.title : title,
+    text: shows && tr.text.trim() ? tr.text : preview,
+    follow: shows && tr.follow.trim() ? tr.follow : followUpText,
+  };
+}
+
 // ui_post_list_items.dart: AppReportPostListItem / AppDailyPostListItem.
 export function PostCard({ post: initial }) {
   const [post, setPost] = useState(initial);
@@ -47,6 +86,7 @@ export function PostCard({ post: initial }) {
   const author = e => { e.stopPropagation(); if (post.author_id) go(`/user/${post.author_id}`); };
   const followUp = post.latest_follow_up && typeof post.latest_follow_up === 'object' ? post.latest_follow_up : null;
   const done = isCompleted(post);
+  const tr = useRowTranslation(post, preview, followUp?.content ? previewText(followUp.content) : '');
   return (
     <article class="card" onClick={open}>
       <header class={`card-head${daily ? ' daily' : ''}`}>
@@ -56,12 +96,13 @@ export function PostCard({ post: initial }) {
           <span class="card-meta">
             {relativeTime(post.created_at)}
             {!daily && <span class={`card-status${done ? ' done' : ''}`}>{done ? t('finished') : t('unfinished')}</span>}
+            {tr.foreign && <button class="card-translate" onClick={tr.toggle}>{tr.busy ? <span class="spinner small" /> : t(tr.original ? 'showTranslation' : 'showOriginal')}</button>}
           </span>
         </div>
       </header>
-      {!daily && <h2 class="card-title">{post.title || t('noTitle')}</h2>}
-      {preview && <p class={`card-text${media.length ? ' with-media' : ''}${daily ? ' daily' : ''}`}>{preview}</p>}
-      {followUp && followUp.content && <p class="card-follow">{previewText(followUp.content)}</p>}
+      {!daily && <h2 class="card-title">{tr.title || t('noTitle')}</h2>}
+      {preview && <p class={`card-text${media.length ? ' with-media' : ''}${daily ? ' daily' : ''}`}>{tr.text}</p>}
+      {followUp && followUp.content && <p class="card-follow">{tr.follow}</p>}
       {media.length > 0 && <div class="card-media"><MediaGrid urls={media} /></div>}
       <Metrics post={post} onChange={setPost} />
     </article>
