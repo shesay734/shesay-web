@@ -27,6 +27,7 @@ const en = JSON.parse(readFileSync(join(arbDir, 'app_en.arb'), 'utf8'));
 // own translations (i18n-src), by their English text.
 const WEB = {
   webPaidContentNotice: 'Subscription content cannot be viewed on the web right now.',
+  webDownloadApp: 'Download App',
 };
 const siteDir = join(root, '..', 'i18n-src');
 const siteEn = JSON.parse(readFileSync(join(siteDir, 'en.json'), 'utf8'));

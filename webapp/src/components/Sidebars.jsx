@@ -84,7 +84,8 @@ export function LeftNav({ path, onNavigate }) {
   );
 }
 
-// Right column: the settings pages, listed like the left column.
+// Right column: the settings pages, listed like the left column, then a
+// button to the website's app download page.
 export function RightNav({ path, onNavigate }) {
   return (
     <nav class="nav-right">
@@ -94,6 +95,9 @@ export function RightNav({ path, onNavigate }) {
       <Item to="/language" icon="translate" label={t('language')} path={path} onNavigate={onNavigate} />
       <Item to="/cloud" icon="cloud" label={t('cloudStorage')} path={path} onNavigate={onNavigate} />
       <Item to="/scan" icon="qrScanner" label={t('scan')} path={path} onNavigate={onNavigate} />
+      <a class="nav-download" href="/app.html#downloads" title={t('webDownloadApp')}>
+        <Icon name="download" size={20} /><span>{t('webDownloadApp')}</span>
+      </a>
     </nav>
   );
 }

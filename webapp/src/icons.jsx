@@ -46,6 +46,7 @@ const P = {
   keyboardArrowDown: 'M7.41 8.59L12 13.17l4.59-4.58L18 10l-6 6-6-6 1.41-1.41z',
   check: 'M9 16.17L4.83 12l-1.42 1.41L9 19 21 7l-1.41-1.41z',
   delete: 'M16 9v10H8V9h8m-1.5-6h-5l-1 1H5v2h14V4h-3.5l-1-1zM18 7H6v12c0 1.1.9 2 2 2h8c1.1 0 2-.9 2-2V7z',
+  download: 'M19 9h-4V3H9v6H5l7 7 7-7zM5 18v2h14v-2H5z',
 };
 export const Icon = ({ name, size = 24, color = 'currentColor', class: cls }) => (
   <svg class={cls} width={size} height={size} viewBox="0 0 24 24" fill={color} aria-hidden="true"><path d={P[name]} /></svg>
