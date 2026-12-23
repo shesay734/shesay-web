@@ -1003,3 +1003,10 @@ main.page > :has(> .fab-bar) > .fab-bar { margin-top: auto; }
 .tag-menu small { color: rgba(0, 0, 0, .45); }
 .layout-options { display: flex; flex-direction: column; }
 .write-tools { flex-wrap: wrap; }
+/* Cloud Service: tabs, Media grid, duplicate dialog. */
+.cloud-tabs { margin-bottom: 6px; }
+.cloud-tile-used { position: absolute; top: 5px; right: 5px; display: flex; }
+.cloud-tile.dragging { opacity: .4; }
+.link-purple { border: 0; background: none; padding: 0; font: inherit; font-size: 14px; font-weight: 700; color: #bb69fb; cursor: pointer; text-align: left; }
+.cloud-play { position: absolute; left: 50%; top: 50%; width: 36px; height: 36px; margin: -18px 0 0 -18px; border-radius: 50%; background: rgba(0, 0, 0, .45); pointer-events: none; }
+.cloud-play::after { content: ''; position: absolute; left: 14px; top: 10px; border-style: solid; border-width: 8px 0 8px 12px; border-color: transparent transparent transparent #fff; }

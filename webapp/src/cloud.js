@@ -57,6 +57,58 @@ async function makeThumbnail(file) {
   }
 }
 
+// prepareImageForUpload with compress: a photo of 1 MB or more becomes a
+// JPEG under 1 MB (quality from 85% down to 50%, then 0.8 times smaller,
+// on white); smaller photos and "Original" keep the file as it is.
+export const COMPRESSED_IMAGE_BYTES = 1024 * 1024;
+export async function compressImage(file) {
+  if (file.size < COMPRESSED_IMAGE_BYTES) return file;
+  let bitmap;
+  try { bitmap = await createImageBitmap(file); } catch (_) { return file; }
+  let width = bitmap.width, height = bitmap.height;
+  const canvas = document.createElement('canvas');
+  for (;;) {
+    canvas.width = width; canvas.height = height;
+    const ctx = canvas.getContext('2d');
+    ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, width, height);
+    ctx.drawImage(bitmap, 0, 0, width, height);
+    let blob = null;
+    for (let q = 85; q >= 50; q -= 10) {
+      blob = await new Promise(r => canvas.toBlob(r, 'image/jpeg', q / 100));
+      if (blob && blob.size < COMPRESSED_IMAGE_BYTES) break;
+    }
+    if (width <= 320 || (blob && blob.size < COMPRESSED_IMAGE_BYTES)) {
+      if (!blob) return file;
+      const name = (file.name || 'image').replace(/\.[^.]*$/, '') + '.jpg';
+      return new File([blob], name, { type: 'image/jpeg' });
+    }
+    width = Math.round(width * 0.8); height = Math.round(height * 0.8);
+  }
+}
+
+// The duplicate check: the SHA-256 of the picked file, the user's files
+// with the same one, and remembering it on the new file.
+export async function sha256Of(file) {
+  try {
+    const digest = await crypto.subtle.digest('SHA-256', await file.arrayBuffer());
+    return [...new Uint8Array(digest)].map(b => b.toString(16).padStart(2, '0')).join('');
+  } catch (_) { return null; }
+}
+export async function findDuplicate(sha) {
+  if (!sha) return null;
+  const { data, error } = await sb.rpc('find_my_cloud_duplicates', { p_sha256: sha });
+  return error || !data?.length ? null : data[0];
+}
+export const rememberSha = (file, sha) => {
+  if (!sha || !file?.id) return;
+  sb.rpc('set_my_cloud_file_sha256', { p_media_id: file.id, p_sha256: sha }).then(() => {}, () => {});
+};
+// The Media tab's order (CloudStorage.reorderFiles).
+export async function reorderFiles(ids) {
+  const { error } = await sb.rpc('reorder_cloud_files', { p_file_ids: ids });
+  if (error) throw error;
+}
+
 export async function uploadImage(file, folderId) {
   const ext = ({ 'image/png': 'png', 'image/gif': 'gif', 'image/webp': 'webp' })[file.type] || 'jpg';
   const path = `library_${uid()}_${Date.now()}.${ext}`;
@@ -136,11 +188,12 @@ export async function uploadFile(file, folderId) {
 
 // Upload file in Cloud Service and the pickers: images keep the image
 // flow (thumbnail), unplayable video formats are refused like in the app.
-export async function uploadAny(file, folderId) {
-  const name = file.name || '';
-  if (isImageName(name) || (file.type || '').startsWith('image/') && !isVideoName(name)) {
-    if (file.size > MAX_IMAGE_BYTES) throw new Error('too large');
-    return uploadImage(file, folderId);
+export const isImageFile = file => isImageName(file.name || '') || ((file.type || '').startsWith('image/') && !isVideoName(file.name || ''));
+export async function uploadAny(file, folderId, { compress = false } = {}) {
+  if (isImageFile(file)) {
+    const body = compress ? await compressImage(file) : file;
+    if (body.size > MAX_IMAGE_BYTES) throw new Error('too large');
+    return uploadImage(body, folderId);
   }
   if (isVideoName(name) && !isPlayableVideoName(name)) throw new Error('video format');
   if (file.size > MAX_FILE_BYTES) throw new Error('too large');
