@@ -16,7 +16,10 @@ import { newFolder, addVolume, showActions } from './manageTools.jsx';
 // Manage (→ Select all / Confirm / Cancel), Show Author, Publication
 // settings; then Managers / Invitations (novels), the type's New action,
 // Add volume (novels), New folder and Review. Confirm opens the app's
-// management menu; only its price entries are greyed on the web.
+// management menu; only its price entries are greyed on the web. Folders
+// and gallery images reorder by dragging (the app's long-press drag); a
+// gallery sets its page turning, a forum its background and each tab's
+// posting permission.
 // l10n: newChapter publishReport newPostAction uploadImage showAuthorAction publicationSettings managerList inviteList addVolume newGroupAction review selectAllAction confirm cancel manage
 const two = n => String(n).padStart(2, '0');
 const when = raw => { const d = new Date(raw); return isNaN(d) ? '' : `${d.getFullYear()}-${two(d.getMonth() + 1)}-${two(d.getDate())}`; };
@@ -31,6 +34,8 @@ export default function PubManage({ id }) {
   // ?add=1 (the gallery reader's Create) opens the image picker at once.
   const [picking, setPicking] = useState(() => new URLSearchParams(location.hash.split('?')[1] || '').get('add') === '1');
   const [busy, setBusy] = useState(false);
+  const [dragging, setDragging] = useState(null); // { kind: 'group' | 'media', id }
+  const [pickingBg, setPickingBg] = useState(false);
   const newId = useRef(crypto.randomUUID());
   const uid = session()?.user?.id;
 
@@ -114,6 +119,71 @@ export default function PubManage({ id }) {
     }).finally(() => setPicked(new Set()));
   };
   const folderAllowed = canManage || owner || pub.allow_member_folders === true;
+
+  // Folder order (ReorderableListView in every editor): drag a folder onto
+  // another in the same level; the other folders keep their places.
+  const allGroups = (data.groups || []).filter(g => !g.archived_at);
+  const dropGroup = async targetId => {
+    const from = dragging?.kind === 'group' ? dragging.id : null;
+    setDragging(null);
+    if (!from || from === targetId) return;
+    const parent = openFolder?.id ?? null;
+    const siblings = allGroups.filter(g => (g.parent_id ? String(g.parent_id) : null) === parent);
+    const oldIndex = siblings.findIndex(g => String(g.id) === from);
+    const newIndex = siblings.findIndex(g => String(g.id) === targetId);
+    if (oldIndex < 0 || newIndex < 0) return;
+    siblings.splice(newIndex, 0, siblings.splice(oldIndex, 1)[0]);
+    let k = 0;
+    const next = allGroups.map(g => ((g.parent_id ? String(g.parent_id) : null) === parent ? siblings[k++] : g));
+    const before = data;
+    setData({ ...data, groups: [...next, ...(data.groups || []).filter(g => g.archived_at)] });
+    const { error } = await sb.rpc('reorder_publication_subscription_groups', { target_publication_id: id, ordered_group_ids: next.map(g => g.id) });
+    if (error) { setData(before); toast(error.message || t('opFailed')); return; }
+    load();
+  };
+  // Gallery: drag an image onto another to move it there (move_publication_media,
+  // whose position counts the whole gallery, not the open folder).
+  const dropMedia = async targetId => {
+    const from = dragging?.kind === 'media' ? dragging.id : null;
+    setDragging(null);
+    if (!from || from === targetId) return;
+    const position = items.findIndex(it => String(it.id) === targetId);
+    if (position < 0) return;
+    const { error } = await sb.rpc('move_publication_media', { target_media_id: from, requested_position: position });
+    if (error) { toast(error.message || t('imageReorderFailed')); return; }
+    load();
+  };
+  // Gallery page turning (update_gallery_page_direction).
+  const direction = pub.gallery_page_direction === 'vertical' ? 'vertical' : 'horizontal';
+  const setDirection = async value => {
+    if (value === direction) return;
+    const before = data;
+    setData({ ...data, publication: { ...pub, gallery_page_direction: value } });
+    const { error } = await sb.rpc('update_gallery_page_direction', { target_publication_id: id, target_direction: value });
+    if (error) { setData(before); toast(error.message || t('opFailed')); }
+  };
+  // Forums (forum_editor_page.dart): each tab (a root folder) says who may post
+  // in it, set by the owner; managers set the forum background; at most 5 tabs.
+  const tabs = type === 'forum' ? (data.tabs || []) : [];
+  const tabOf = folderId => tabs.find(tb => String(tb.id) === folderId);
+  const setTabPermission = async (tab, value) => {
+    const before = data;
+    setData({ ...data, tabs: tabs.map(tb => (tb === tab ? { ...tb, posting_permission: value } : tb)) });
+    const { error } = await sb.from('forum_tabs').update({ posting_permission: value }).eq('id', tab.id);
+    if (error) { setData(before); toast(error.message || t('opFailed')); }
+  };
+  const setBackground = async urls => {
+    setPickingBg(false);
+    if (!urls.length) return;
+    const { error } = await sb.from('posts').update({ background_image_url: urls[0] }).eq('id', id);
+    if (error) { toast(error.message || t('opFailed')); return; }
+    toast(t('opSuccess'));
+    load();
+  };
+  const addFolder = () => {
+    if (type === 'forum' && !openFolder && tabs.length >= 5) { toast(t('maxFiveSections')); return; }
+    newFolder(id, openFolder?.id ?? null, load);
+  };
   const review = canManage && pub.submission_mode === 'all_review';
   const newAction = type === 'novel' ? 'newChapter' : type === 'report_collection' ? 'publishReport' : type === 'forum' ? 'newPostAction' : 'uploadImage';
   const upper = [
@@ -130,7 +200,7 @@ export default function PubManage({ id }) {
     type === 'novel' && owner && pub.submission_mode === 'invite_only' && { label: t('inviteList'), href: `#/publication/${encodeURIComponent(id)}/members` },
     { label: t(newAction), disabled: busy, onClick: create },
     type === 'novel' && canManage && { label: t('addVolume'), onClick: () => addVolume(id, data.chapters || [], load) },
-    folderAllowed && { label: t('newGroupAction'), onClick: () => newFolder(id, openFolder?.id ?? null, load) },
+    folderAllowed && { label: t('newGroupAction'), onClick: addFolder },
     review && { label: t('review'), href: `#/publication/${encodeURIComponent(id)}/review?type=${type}` },
   ];
   const title = it => (it._kind === 'chapter' ? it.title || t('chapterTitle', { n: it.chapter_num }) : String(it.title || '').trim() || previewText(it.content || '').replace(/\s+/g, ' ').trim() || t('noTitle'));
@@ -169,22 +239,53 @@ export default function PubManage({ id }) {
 
   return (
     <div class="pub-page pub-manage">
-      <h1 class="page-title">{pub.title || t('publication')}</h1>
+      <div class="page-title-row">
+        <h1 class="page-title">{pub.title || t('publication')}</h1>
+        {type === 'gallery' && (
+          <label class="title-select">{t('pageTurnMode')}
+            <select value={direction} disabled={!canManage} onChange={e => setDirection(e.currentTarget.value)}>
+              <option value="vertical">{t('scrollVertical')}</option>
+              <option value="horizontal">{t('scrollHorizontal')}</option>
+            </select>
+          </label>
+        )}
+      </div>
+      {type === 'forum' && canManage && !openFolder && (
+        <button class="settings-row forum-bg-row" onClick={() => setPickingBg(true)}>
+          <span>{t('forumBackground')}</span>
+          <span class="forum-bg-end">{pub.background_image_url && <img src={currentUrl(pub.background_image_url)} alt="" />}<Icon name="chevronRight" size={20} color="#9e9e9e" /></span>
+        </button>
+      )}
       {openFolder && <OpenFolderHeader folder={openFolder} onBack={() => setOpenFolder(openFolder.parentId ? folders.find(f => f.id === openFolder.parentId) || null : null)} reportReader={type === 'report_collection'} />}
-      {level.map(f => (
-        <div key={f.id} class={`folder-bar${type === 'report_collection' ? ' white' : ''}`} onClick={() => (selecting ? toggle(f.id) : setOpenFolder(f))}>
-          <Icon name="folder" size={22} color="#000" />
-          <span class="folder-name">{f.name}</span>
-          {ownerTag(f.ownerId)}
-          {selecting ? pick(f.id) : <Icon name="chevronRight" size={20} color="rgba(0,0,0,.54)" />}
-        </div>
-      ))}
+      {level.map(f => {
+        const tab = !openFolder ? tabOf(f.id) : null;
+        return (
+          <div key={f.id} class={`folder-bar${type === 'report_collection' ? ' white' : ''}${dragging?.id === f.id ? ' dragging' : ''}`}
+            draggable={!selecting && (canManage || owner)} onDragStart={() => setDragging({ kind: 'group', id: f.id })} onDragEnd={() => setDragging(null)}
+            onDragOver={e => dragging?.kind === 'group' && e.preventDefault()} onDrop={e => { e.preventDefault(); dropGroup(f.id); }}
+            onClick={() => (selecting ? toggle(f.id) : setOpenFolder(f))}>
+            <Icon name="folder" size={22} color="#000" />
+            <span class="folder-name">{f.name}</span>
+            {ownerTag(f.ownerId)}
+            {tab && !selecting && (
+              <select class="tab-permission" value={tab.posting_permission === 'admin_only' ? 'admin_only' : 'all_contributors'} disabled={!owner}
+                onClick={e => e.stopPropagation()} onChange={e => setTabPermission(tab, e.currentTarget.value)}>
+                <option value="admin_only">{t('adminsOnly')}</option>
+                <option value="all_contributors">{t('allCoCreators')}</option>
+              </select>
+            )}
+            {selecting ? pick(f.id) : <Icon name="chevronRight" size={20} color="rgba(0,0,0,.54)" />}
+          </div>
+        );
+      })}
       {type === 'gallery' ? (
         <div class="manage-grid">
           {shown.map(it => {
             const locked = it.is_paid === true || it.bucket_id === 'paid-publication-media' || !it.public_url;
             return (
-              <button key={it.id} class={`manage-tile${delisted(it) ? ' off' : ''}${picked.has(String(it.id)) ? ' picked' : ''}`} onClick={() => open(it)}>
+              <button key={it.id} class={`manage-tile${delisted(it) ? ' off' : ''}${picked.has(String(it.id)) ? ' picked' : ''}${dragging?.id === String(it.id) ? ' dragging' : ''}`} onClick={() => open(it)}
+                draggable={!selecting && canManage} onDragStart={() => setDragging({ kind: 'media', id: String(it.id) })} onDragEnd={() => setDragging(null)}
+                onDragOver={e => dragging?.kind === 'media' && e.preventDefault()} onDrop={e => { e.preventDefault(); dropMedia(String(it.id)); }}>
                 {locked ? <span class="manage-locked"><Icon name="lock" size={20} color="#9e9e9e" /></span> : <img src={currentUrl(it.public_url)} alt="" loading="lazy" />}
                 {showAuthors && it._author && <span class="owner-tag tile">{authorName(it._author) || t('user')}</span>}
                 {pick(String(it.id))}
@@ -196,6 +297,7 @@ export default function PubManage({ id }) {
       {!shown.length && !level.length && <p class="empty-inline pub-empty">{t(type === 'novel' ? 'novelNoChapters' : 'noContent')}</p>}
       <FabBar upper={upper} primary={primary} />
       {picking && <CloudPicker max={9} onClose={() => setPicking(false)} onPick={addImages} />}
+      {pickingBg && <CloudPicker max={1} onClose={() => setPickingBg(false)} onPick={setBackground} />}
     </div>
   );
 }
