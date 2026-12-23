@@ -8,8 +8,9 @@ import { folderName } from '../pages/Cloud.jsx';
 
 // Insert file (post_editor_tools.dart insertFile + showCloudStoragePicker):
 // images and videos go in as pictures, other files and folders as share
-// links. Paid items are never offered.
-export function CloudFilePicker({ onClose, onPick }) {
+// links. Paid items are never offered. Group chat (tea_room_chat_page.dart)
+// picks one item (max) and puts videos in as video tokens (CloudPick.video).
+export function CloudFilePicker({ onClose, onPick, max = 0, videoTokens = false }) {
   const [data, setData] = useState(null);
   const [folder, setFolder] = useState(null);
   const [picked, setPicked] = useState([]); // [{id, folder}]
@@ -23,7 +24,7 @@ export function CloudFilePicker({ onClose, onPick }) {
   const files = all.filter(f => (f.folder_id || null) === folder);
   const media = f => (isImage(f) || f.kind === 'video') && f.public_url;
   const has = id => picked.some(p => p.id === id);
-  const toggle = (id, isFolder) => setPicked(p => (p.some(x => x.id === id) ? p.filter(x => x.id !== id) : [...p, { id, folder: isFolder }]));
+  const toggle = (id, isFolder) => setPicked(p => (p.some(x => x.id === id) ? p.filter(x => x.id !== id) : max === 1 ? [{ id, folder: isFolder }] : max && p.length >= max ? p : [...p, { id, folder: isFolder }]));
   const path = [];
   for (let id = folder; id;) { const f = data?.folders.find(x => x.id === id); if (!f) break; path.unshift(f); id = f.parent_id; }
 
@@ -38,7 +39,7 @@ export function CloudFilePicker({ onClose, onPick }) {
       catch (error) { toast(t(cloudError(error))); }
     }
     await reload();
-    setPicked(p => [...p, ...added]);
+    setPicked(p => (max ? [...p, ...added].slice(-max) : [...p, ...added]));
     setBusy(false);
   };
 
@@ -55,7 +56,7 @@ export function CloudFilePicker({ onClose, onPick }) {
         }
         const f = all.find(x => x.id === p.id);
         if (!f) continue;
-        if (media(f)) out.push(`![](${f.public_url})`);
+        if (media(f)) out.push(videoTokens && f.kind === 'video' ? `<!--video:${f.public_url}-->` : `![](${f.public_url})`);
         else out.push(shareMarkdown(await share([f.id], []), fileName(f), false));
       }
       onPick(out);
