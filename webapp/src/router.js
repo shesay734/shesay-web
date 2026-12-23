@@ -34,6 +34,13 @@ export const routes = [
   { re: /^\/publication\/([\w-]+)\/blocks$/, load: () => import('./pages/pub/Blocks.jsx'), params: ['id'] },
   { re: /^\/publication\/([\w-]+)\/review$/, load: () => import('./pages/pub/Review.jsx'), params: ['id'] },
   { re: /^\/scan$/, load: () => import('./pages/Scan.jsx') },
+  { re: /^\/create\/group$/, load: () => import('./pages/GroupCreate.jsx') },
+  { re: /^\/group\/([\w-]+)$/, load: () => import('./pages/GroupChat.jsx'), params: ['id'] },
+  { re: /^\/group\/([\w-]+)\/info$/, load: () => import('./pages/GroupInfo.jsx'), params: ['id'] },
+  { re: /^\/group\/([\w-]+)\/members$/, load: () => import('./pages/GroupMembers.jsx'), params: ['id'] },
+  { re: /^\/group\/([\w-]+)\/manage$/, load: () => import('./pages/GroupManage.jsx'), params: ['id'] },
+  { re: /^\/group\/([\w-]+)\/notices$/, load: () => import('./pages/GroupNotices.jsx'), params: ['id'] },
+  { re: /^\/group\/([\w-]+)\/requests$/, load: () => import('./pages/GroupRequests.jsx'), params: ['id'] },
 ];
 
 export const path = () => (location.hash.replace(/^#/, '') || '/').split('?')[0];
