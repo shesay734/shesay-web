@@ -320,5 +320,14 @@
 "Este arquivo expirou",
 "Não foi possível salvar. Tente novamente.",
 "Ir para os comentários",
-"Baixar o app"
+"Baixar o app",
+"Esqueceu a senha?",
+"Redefinir senha",
+"Digite seu e-mail e depois o código que enviamos e uma nova senha.",
+"Nova senha (pelo menos 6 caracteres)",
+"Digite a nova senha novamente",
+"Você não preencheu todos os campos obrigatórios.",
+"A senha deve ter pelo menos 6 caracteres",
+"As duas senhas digitadas não coincidem",
+"Senha redefinida com sucesso"
 ]

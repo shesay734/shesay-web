@@ -1,8 +1,8 @@
 import { useEffect, useRef, useState } from 'preact/hooks';
 import { t } from '../i18n.js';
 import { Sheet } from './Sheet.jsx';
-import { toast } from '../ui.js';
-import { loadCloud, uploadImage, cloudError, isImage, thumbOf, PAID_BUCKET } from '../cloud.js';
+import { loadCloud, isImage, thumbOf, PAID_BUCKET } from '../cloud.js';
+import { uploadPicked } from './cloudUpload.jsx';
 
 // showUserMediaPicker: choose images from Cloud Service (or upload one).
 export function CloudPicker({ max = 1, onClose, onPick }) {
@@ -17,10 +17,12 @@ export function CloudPicker({ max = 1, onClose, onPick }) {
     const file = e.currentTarget.files[0];
     e.currentTarget.value = '';
     if (!file) return;
-    if (file.size > 20 * 1024 * 1024) { toast(t('cloudFileTooLarge')); return; }
-    setBusy(true);
-    try { const f = await uploadImage(file, null); await reload(); if (f?.public_url) toggle(f.public_url); }
-    catch (error) { toast(t(cloudError(error))); } finally { setBusy(false); }
+    // The app's upload steps (duplicate check, compress question); this
+    // picker shows no folders, so jumping to a duplicate only skips it.
+    const [f] = await uploadPicked([file], { onBusy: setBusy });
+    await reload();
+    setBusy(false);
+    if (f?.public_url) toggle(f.public_url);
   };
   return (
     <Sheet title={t('cloudStorage')} onClose={onClose} onConfirm={() => picked.length && onPick(picked)}>

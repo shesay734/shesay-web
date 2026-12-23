@@ -320,5 +320,14 @@
 "Diese Datei ist abgelaufen",
 "Speichern fehlgeschlagen. Bitte versuche es erneut.",
 "Zu den Kommentaren",
-"App herunterladen"
+"App herunterladen",
+"Passwort vergessen?",
+"Passwort zurücksetzen",
+"Gib deine E-Mail-Adresse ein, dann den Code, den wir dir senden, und ein neues Passwort.",
+"Neues Passwort (mindestens 6 Zeichen)",
+"Neues Passwort erneut eingeben",
+"Sie haben nicht alle Pflichtfelder ausgefüllt.",
+"Das Passwort muss mindestens 6 Zeichen lang sein",
+"Die beiden eingegebenen Passwörter stimmen nicht überein",
+"Passwort erfolgreich zurückgesetzt"
 ]

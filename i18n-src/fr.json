@@ -320,5 +320,14 @@
 "Ce fichier a expiré",
 "Échec de l’enregistrement. Veuillez réessayer.",
 "Aller aux commentaires",
-"Télécharger l’app"
+"Télécharger l’app",
+"Mot de passe oublié ?",
+"Réinitialiser le mot de passe",
+"Saisissez votre e-mail, puis le code que nous vous envoyons et un nouveau mot de passe.",
+"Nouveau mot de passe (au moins 6 caractères)",
+"Saisissez à nouveau le nouveau mot de passe",
+"Vous n'avez pas rempli tous les champs obligatoires.",
+"Le mot de passe doit contenir au moins 6 caractères",
+"Les deux mots de passe saisis ne correspondent pas",
+"Mot de passe réinitialisé avec succès"
 ]

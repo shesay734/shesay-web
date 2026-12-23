@@ -89,8 +89,9 @@ export default function Account() {
       <div class="settings-row" ><span>{t('email')}</span><span class="muted">{email}</span></div>
       <a class="settings-row" href="#/account/email"><span>{t('changeEmail')}</span><Icon name="chevronRight" size={20} color="#9e9e9e" /></a>
       <a class="settings-row" href="#/account/password"><span>{t('changePassword')}</span><Icon name="chevronRight" size={20} color="#9e9e9e" /></a>
+      <a class="settings-row" href="#/account/bind"><span>{t('thirdPartyBind')}</span><Icon name="chevronRight" size={20} color="#9e9e9e" /></a>
       <a class="settings-row" href="#/account/devices"><span>{t('loginManagement')}</span><Icon name="chevronRight" size={20} color="#9e9e9e" /></a>
-      <a class="settings-row" href="/data-deletion.html"><span>{t('deleteAccount')}</span><Icon name="chevronRight" size={20} color="#9e9e9e" /></a>
+      <a class="settings-row" href="#/account/delete"><span>{t('deleteAccount')}</span><Icon name="chevronRight" size={20} color="#9e9e9e" /></a>
       <button class="settings-row" onClick={signOut}><span>{t('logout')}</span></button>
       {edit && (
         <Sheet title={t(edit.field === 'nickname' ? 'editNickname' : 'editProfileBio')} onClose={() => setEdit(null)} onConfirm={saveText}>

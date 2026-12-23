@@ -320,5 +320,14 @@
 "Questo file è scaduto",
 "Salvataggio non riuscito. Riprova.",
 "Vai ai commenti",
-"Scarica l’app"
+"Scarica l’app",
+"Password dimenticata?",
+"Reimposta password",
+"Inserisci la tua email, poi il codice che ti inviamo e una nuova password.",
+"Nuova password (almeno 6 caratteri)",
+"Reinserisci la nuova password",
+"Non hai compilato tutti i campi obbligatori.",
+"La password deve contenere almeno 6 caratteri",
+"Le due password inserite non corrispondono",
+"Password reimpostata correttamente"
 ]

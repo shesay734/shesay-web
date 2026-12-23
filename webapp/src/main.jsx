@@ -2,7 +2,7 @@ import { render } from 'preact';
 import { useEffect, useState } from 'preact/hooks';
 import { loadLanguage } from './i18n.js';
 import { useRoute } from './router.js';
-import { ready, loginUrl } from './sb.js';
+import { ready, loginUrl, sb } from './sb.js';
 import Home from './pages/Home.jsx';
 import { LeftNav, RightNav, TopBar } from './components/Sidebars.jsx';
 import './styles.css';
@@ -88,5 +88,14 @@ Promise.all([loadLanguage(), ready]).then(([, s]) => {
   // Local layout check only (removed from the built site).
   const devPreview = import.meta.env.DEV && new URLSearchParams(location.search).has('nologin');
   if ((!s || s.user?.is_anonymous) && !devPreview) { location.replace(loginUrl()); return; }
-  render(<App />, document.getElementById('app'));
+  const root = document.getElementById('app');
+  const start = () => render(<App />, root);
+  if (!s) { start(); return; }
+  // main_app_shell.dart _checkPendingDeletion: an account whose deletion is
+  // pending opens on Cancel Account Deletion instead.
+  sb.rpc('get_my_account_deletion').then(({ data }) => {
+    if (!data || typeof data !== 'object') { start(); return; }
+    import('./pages/CancelDeletion.jsx').then(({ default: CancelDeletion }) =>
+      render(<CancelDeletion deletion={data} onRestored={() => { render(null, root); start(); }} />, root)).catch(start);
+  }, start);
 });

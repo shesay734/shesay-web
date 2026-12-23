@@ -10,10 +10,12 @@ import { FabBar } from '../components/FabBar.jsx';
 import { ToggleTile } from '../components/Toggle.jsx';
 import { ask, choose, form, sheet } from '../components/dialogs.jsx';
 import { matchesContentSearch } from '../search.js';
-import { loadCloud, uploadAny, createFolder, deleteItems, cloudError, isImage, fileName, formatBytes, thumbOf, PAID_BUCKET, MEDIA, token, share, signedUrl, moveItems, renameItem, FILE_ACCEPT } from '../cloud.js';
+import { uploadPicked } from '../components/cloudUpload.jsx';
+import { loadCloud, reorderFiles, createFolder, deleteItems, cloudError, isImage, fileName, formatBytes, thumbOf, PAID_BUCKET, MEDIA, token, share, signedUrl, moveItems, renameItem, FILE_ACCEPT } from '../cloud.js';
 
 // l10n: deleteImageFailed movedIntoGroup nameUpdated deleted
 // l10n: cloudFolderShared drafts cloudFolderImages cloudFolderVideos cloudFolderDocuments cloudFolderOther report daily novel publication
+// l10n: cloudTabPhotos cloudTabDocuments cloudTabAll
 const SYSTEM = { shared: 'cloudFolderShared', drafts: 'drafts', images: 'cloudFolderImages', videos: 'cloudFolderVideos', documents: 'cloudFolderDocuments', other: 'cloudFolderOther', 'drafts:report': 'report', 'drafts:daily': 'daily', 'drafts:novel': 'novel', 'drafts:publication': 'publication' };
 export const folderName = f => (SYSTEM[f.system_key] ? t(SYSTEM[f.system_key]) : f.name || '');
 
@@ -185,6 +187,9 @@ export default function Cloud() {
   const [busy, setBusy] = useState(false);
   const [query, setQuery] = useState('');
   const [usageOf, setUsageOf] = useState(null); // the file whose usage sheet is open
+  // The app's three tabs: Media (photos and videos), Documents, All (folders).
+  const [tab, setTab] = useState(0);
+  const [dragging, setDragging] = useState(null);
   const input = useRef(null);
   const fileInput = useRef(null);
 
@@ -201,29 +206,43 @@ export default function Cloud() {
   const used = Number(data.used_bytes || 0), quota = Number(data.quota_bytes || 0);
   const toggle = id => setPicked(s => { const n = new Set(s); n.has(id) ? n.delete(id) : n.add(id); return n; });
 
-  // Upload media: images and videos (uploadMedia).
+  // Upload media (images and videos) and Upload file (any file) take the
+  // app's steps: duplicate check, compress question, size checks. Uploads go
+  // to the open folder on the All tab, otherwise the server files them by type.
+  const uploadFolder = tab === 2 && !path.some(f => f.system_key === 'drafts') ? folder : null;
   const upload = async e => {
     const list = [...e.currentTarget.files];
     e.currentTarget.value = '';
     if (!list.length) return;
-    setBusy(true);
-    for (const file of list) {
-      try { await uploadAny(file, folder); } catch (error) { toast(t(cloudError(error))); }
-    }
+    await uploadPicked(list, {
+      folder: uploadFolder,
+      freeBytes: quota ? Math.max(0, quota - used) : Infinity,
+      onJump: id => { setQuery(''); setTab(2); setFolder(id); },
+      onBusy: setBusy,
+    });
     await reload();
     setBusy(false);
   };
-  // Upload file: any file (images keep the image flow, videos stay playable).
-  const uploadFiles = async e => {
-    const list = [...e.currentTarget.files];
-    e.currentTarget.value = '';
-    if (!list.length) return;
-    setBusy(true);
-    for (const file of list) {
-      try { await uploadAny(file, folder); } catch (error) { toast(t(cloudError(error))); }
-    }
-    await reload();
-    setBusy(false);
+  const uploadFiles = upload;
+  // Media tab: newest first; dragging a tile puts it elsewhere (the app's
+  // long-press drag; reorder_cloud_files saves the order).
+  const photos = (data.files || []).filter(f => isImage(f) || f.kind === 'video');
+  const documents = (data.files || []).filter(f => f.kind === 'document');
+  const dropPhoto = async targetId => {
+    const from = dragging;
+    setDragging(null);
+    if (!from || from === targetId) return;
+    const ids = photos.map(f => f.id).filter(id => id !== from);
+    ids.splice(Math.max(0, ids.indexOf(targetId) + (photos.findIndex(f => f.id === from) < photos.findIndex(f => f.id === targetId) ? 1 : 0)), 0, from);
+    const order = new Map(ids.map((id, i) => [id, i + 1]));
+    setData(d => ({ ...d, files: d.files.map(f => (order.has(f.id) ? { ...f, cloud_order: order.get(f.id) } : f)).sort((a, b) => {
+      const oa = a.cloud_order ?? null, ob = b.cloud_order ?? null;
+      if (oa === null && ob !== null) return -1;
+      if (oa !== null && ob === null) return 1;
+      if (oa !== null && ob !== null && oa !== ob) return oa - ob;
+      return String(b.created_at).localeCompare(String(a.created_at));
+    }) }));
+    try { await reorderFiles(ids); } catch (error) { toast(t(cloudError(error))); reload(); }
   };
   const addFolder = async () => {
     const name = (naming || '').trim();
@@ -316,10 +335,31 @@ export default function Cloud() {
     else if (action === 'delete') deleteSelected();
   };
   const inDrafts = path.some(f => f.system_key === 'drafts');
-  const selectAll = () => setPicked(s => new Set([...s, ...folders.filter(selectable).map(f => f.id), ...files.map(f => f.id)]));
+  const selectAll = () => setPicked(s => new Set([...s, ...(tab === 0 ? photos.map(f => f.id) : tab === 1 ? documents.map(f => f.id) : [...folders.filter(selectable).map(f => f.id), ...files.map(f => f.id)])]));
   // Search (GallerySearchResultsPage): matching files from every folder.
   const results = query ? (data.files || []).filter(f => matchesContentSearch({ ...f, file_name: fileName(f) }, query)) : null;
-  const shownFolders = results ? [] : folders, shownFiles = results || files;
+  const shownFolders = results || tab !== 2 ? [] : folders, shownFiles = results || (tab === 1 ? documents : files);
+  const fileRow = f => {
+    const locked = f.bucket_id === PAID_BUCKET;
+    const created = f.created_at ? new Date(f.created_at) : null;
+    const day = created && !isNaN(created) ? `${created.getFullYear()}-${String(created.getMonth() + 1).padStart(2, '0')}-${String(created.getDate()).padStart(2, '0')}` : '';
+    return (
+      <div key={f.id} class="cloud-row" onClick={() => (managing ? toggle(f.id) : setUsageOf(f))}>
+        {tiled(f) && !locked
+          ? <span class="cloud-row-thumb">{f.kind === 'video'
+            ? <video src={`${f.public_url}#t=0.1`} preload="metadata" muted playsInline />
+            : <img src={thumbOf(f)} alt="" loading="lazy" onError={e => { if (e.currentTarget.src !== f.public_url) e.currentTarget.src = f.public_url; }} />}</span>
+          : <span class="cloud-row-icon"><Icon name={locked ? 'lock' : 'file'} size={30} color="#000" /></span>}
+        <span class="cloud-row-text">
+          <span class="cloud-row-name">{fileName(f)}</span>
+          <span class="cloud-row-meta">{[formatBytes(f.size_bytes), day].filter(Boolean).join(' · ')}</span>
+        </span>
+        {/* Used somewhere: the app's purple check. */}
+        {uniqueUsage(f.__usage).length > 0 && <span class="cloud-row-used"><Icon name="check" size={20} color="#bb69fb" /></span>}
+        {managing && <span class={`pick${picked.has(f.id) ? ' on' : ''}`} />}
+      </div>
+    );
+  };
 
   return (
     <div class="cloud-page">
@@ -334,8 +374,31 @@ export default function Cloud() {
       <input ref={input} type="file" accept="image/png,image/jpeg,image/gif,image/webp,video/*" multiple hidden onChange={upload} />
       <input ref={fileInput} type="file" multiple accept={FILE_ACCEPT} hidden onChange={uploadFiles} />
       {busy && <div class="cloud-busy"><span class="spinner small" />{t('uploadingMask')}</div>}
+      {!results && (
+        <nav class="tabs cloud-tabs">{['cloudTabPhotos', 'cloudTabDocuments', 'cloudTabAll'].map((label, i) => (
+          <button key={label} class={tab === i ? 'on' : ''} onClick={() => { setTab(i); setPicked(new Set()); }}>{t(label)}</button>
+        ))}</nav>
+      )}
+      {!results && tab === 0 && (photos.length
+        ? <div class="cloud-grid">{photos.map(f => {
+            const locked = f.bucket_id === PAID_BUCKET;
+            return (
+              <div key={f.id} class={`cloud-tile${dragging === f.id ? ' dragging' : ''}`} onClick={() => (managing ? toggle(f.id) : setUsageOf(f))}
+                draggable={!managing} onDragStart={() => setDragging(f.id)} onDragEnd={() => setDragging(null)}
+                onDragOver={e => dragging && e.preventDefault()} onDrop={e => { e.preventDefault(); dropPhoto(f.id); }}>
+                {locked ? <Icon name="lock" size={30} color="#000" />
+                  : f.kind === 'video'
+                    ? <><video src={`${f.public_url}#t=0.1`} preload="metadata" muted playsInline /><span class="cloud-play" /></>
+                    : <img src={thumbOf(f)} alt="" loading="lazy" draggable={false} onError={e => { if (e.currentTarget.src !== f.public_url) e.currentTarget.src = f.public_url; }} />}
+                {uniqueUsage(f.__usage).length > 0 && <span class="cloud-tile-used"><Icon name="check" size={22} color="#bb69fb" /></span>}
+                {managing && <span class={`pick${picked.has(f.id) ? ' on' : ''}`} />}
+              </div>
+            );
+          })}</div>
+        : <p class="empty">{t('galleryStillEmpty')}</p>)}
+      {!results && tab === 1 && !documents.length && <p class="empty">{t('cloudNoDocuments')}</p>}
       {results && <div class="crumbs"><button onClick={() => setQuery('')}>{t('cloudStorage')}</button> / {query}</div>}
-      {!results && path.length > 0 && (
+      {!results && tab === 2 && path.length > 0 && (
         <div class="crumbs">
           <button onClick={() => setFolder(null)}>{t('cloudStorage')}</button>
           {path.map(f => <span key={f.id}> / <button onClick={() => setFolder(f.id)}>{folderName(f)}</button></span>)}
@@ -347,31 +410,11 @@ export default function Cloud() {
           <Icon name="folder" size={22} color="#9e9e9e" /><span>{folderName(f)}</span>
         </div>
       ))}
-      {!shownFolders.length && !shownFiles.length && <p class="empty">{t('cloudEmptyFolder')}</p>}
+      {(results || tab === 2) && !shownFolders.length && !shownFiles.length && <p class="empty">{t('cloudEmptyFolder')}</p>}
       {/* One row style for every file, as the app's cloud rows (CloudFileRow):
           a 36px thumbnail (images, videos) or the file icon at the left, the
           name with "size · date" at the right. */}
-      {shownFiles.map(f => {
-        const locked = f.bucket_id === PAID_BUCKET;
-        const created = f.created_at ? new Date(f.created_at) : null;
-        const day = created && !isNaN(created) ? `${created.getFullYear()}-${String(created.getMonth() + 1).padStart(2, '0')}-${String(created.getDate()).padStart(2, '0')}` : '';
-        return (
-          <div key={f.id} class="cloud-row" onClick={() => (managing ? toggle(f.id) : setUsageOf(f))}>
-            {tiled(f) && !locked
-              ? <span class="cloud-row-thumb">{f.kind === 'video'
-                ? <video src={`${f.public_url}#t=0.1`} preload="metadata" muted playsInline />
-                : <img src={thumbOf(f)} alt="" loading="lazy" onError={e => { if (e.currentTarget.src !== f.public_url) e.currentTarget.src = f.public_url; }} />}</span>
-              : <span class="cloud-row-icon"><Icon name={locked ? 'lock' : 'file'} size={30} color="#000" /></span>}
-            <span class="cloud-row-text">
-              <span class="cloud-row-name">{fileName(f)}</span>
-              <span class="cloud-row-meta">{[formatBytes(f.size_bytes), day].filter(Boolean).join(' · ')}</span>
-            </span>
-            {/* Used somewhere: the app's purple check. */}
-            {uniqueUsage(f.__usage).length > 0 && <span class="cloud-row-used"><Icon name="check" size={20} color="#bb69fb" /></span>}
-            {managing && <span class={`pick${picked.has(f.id) ? ' on' : ''}`} />}
-          </div>
-        );
-      })}
+      {(results || tab !== 0) && shownFiles.map(fileRow)}
       {usageOf && <UsageSheet file={usageOf} onClose={() => setUsageOf(null)} />}
       {naming !== null && (
         <Sheet title={t('newGroupAction')} onClose={() => setNaming(null)} onConfirm={addFolder}>
@@ -385,7 +428,7 @@ export default function Cloud() {
               { label: t('confirm'), ext: true, disabled: busy, onClick: confirmSelection },
               { label: t('cancel'), ext: true, onClick: () => { setManaging(false); setPicked(new Set()); } },
             ]
-          : [!inDrafts && !results && { label: t('newGroupAction'), onClick: () => setNaming('') }, { label: t('manage'), onClick: () => setManaging(true) }]}
+          : [tab === 2 && !inDrafts && !results && { label: t('newGroupAction'), onClick: () => setNaming('') }, { label: t('manage'), onClick: () => setManaging(true) }]}
         primary={[
           { label: t('uploadMedia'), disabled: busy, onClick: () => input.current.click() },
           { label: t('uploadFileAction'), disabled: busy, onClick: () => fileInput.current.click() },

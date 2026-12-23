@@ -3,6 +3,7 @@ import { t } from '../i18n.js';
 import { sb, uid, onSession } from '../sb.js';
 import { Avatar } from './Avatar.jsx';
 import { Icon } from '../icons.jsx';
+import { onAboutNew, refreshAboutSeen } from '../aboutSeen.js';
 
 // The signed-in member's nickname and avatar, shared by the menus.
 let me = null;
@@ -44,9 +45,9 @@ function useUnread() {
   return n;
 }
 
-const Item = ({ to, icon, label, path, dot, onNavigate }) => (
+const Item = ({ to, icon, label, path, dot, dotClass = '', onNavigate }) => (
   <a class={`nav-item${path === to ? ' on' : ''}`} href={`#${to}`} title={label} aria-current={path === to ? 'page' : undefined} onClick={onNavigate}>
-    <span class="nav-icon"><Icon name={icon} size={24} />{dot && <i class="nav-dot" />}</span>
+    <span class="nav-icon"><Icon name={icon} size={24} />{dot && <i class={`nav-dot${dotClass}`} />}</span>
     <span class="nav-label">{label}</span>
   </a>
 );
@@ -87,6 +88,10 @@ export function LeftNav({ path, onNavigate }) {
 // Right column: the settings pages, listed like the left column, then a
 // button to the website's app download page.
 export function RightNav({ path, onNavigate }) {
+  // Settings' About Us carries a purple dot while its text changed since this
+  // browser last showed it (about_us_seen.dart).
+  const [aboutNew, setAboutNew] = useState(false);
+  useEffect(() => { const off = onAboutNew(setAboutNew); refreshAboutSeen(); return off; }, []);
   return (
     <nav class="nav-right">
       <Item to="/following" icon="people" label={t('socialFollow')} path={path} onNavigate={onNavigate} />
@@ -95,6 +100,7 @@ export function RightNav({ path, onNavigate }) {
       <Item to="/language" icon="translate" label={t('language')} path={path} onNavigate={onNavigate} />
       <Item to="/cloud" icon="cloud" label={t('cloudStorage')} path={path} onNavigate={onNavigate} />
       <Item to="/scan" icon="qrScanner" label={t('scan')} path={path} onNavigate={onNavigate} />
+      <Item to="/about" icon="info" label={t('about')} path={path} dot={aboutNew} dotClass=" purple" onNavigate={onNavigate} />
       <a class="nav-download" href="/app.html#downloads" title={t('webDownloadApp')}>
         <Icon name="download" size={20} /><span>{t('webDownloadApp')}</span>
       </a>

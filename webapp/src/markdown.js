@@ -381,12 +381,59 @@ const renderMarkdownChunk = (chunk, depth = 0) => {
   });
   return box.innerHTML;
 };
+// post_detail_page.dart _buildPostContent: a quoted article
+// (`<!--postquote:base64url(JSON {id,title,cover})-->`) is a one-line card
+// with its cover and title that opens the quoted post.
+const POST_QUOTE_RE = /<!--postquote:([^>]*)-->/g;
+const quoteElement = encoded => {
+  let data = {};
+  try {
+    const b64 = encoded.replace(/-/g, '+').replace(/_/g, '/');
+    const bytes = Uint8Array.from(atob(b64 + '='.repeat((4 - (b64.length % 4)) % 4)), c => c.charCodeAt(0));
+    data = JSON.parse(new TextDecoder().decode(bytes)) || {};
+  } catch (_) { data = {}; }
+  const id = /^[\w-]+$/.test(String(data.id || '')) ? String(data.id) : '';
+  const card = document.createElement(id ? 'a' : 'div');
+  card.className = 'post-quote';
+  if (id) card.setAttribute('href', `#/post/${id}`);
+  const cover = String(data.cover || '');
+  if (/^https:\/\//i.test(cover)) {
+    const img = document.createElement('img');
+    img.setAttribute('src', cover);
+    img.setAttribute('alt', '');
+    img.setAttribute('loading', 'lazy');
+    card.appendChild(img);
+  }
+  const title = document.createElement('span');
+  title.textContent = String(data.title || '');
+  card.appendChild(title);
+  return card;
+};
 const bodyHtml = (value, depth = 0) => {
+  const normalized = String(value ?? '').replace(/\r\n?/g, '\n');
+  const withFootnotes = depth === 0 ? renderFootnotes(normalized) : normalized;
+  if (depth > 0 || !POST_QUOTE_RE.test(withFootnotes)) return styledBody(withFootnotes, depth);
+  POST_QUOTE_RE.lastIndex = 0;
+  const root = document.createElement('div');
+  let at = 0;
+  const add = text => {
+    if (!text.trim()) return;
+    const span = document.createElement('div');
+    span.innerHTML = styledBody(text, depth);
+    while (span.firstChild) root.appendChild(span.firstChild);
+  };
+  for (const m of withFootnotes.matchAll(POST_QUOTE_RE)) {
+    add(withFootnotes.slice(at, m.index));
+    root.appendChild(quoteElement(m[1]));
+    at = m.index + m[0].length;
+  }
+  add(withFootnotes.slice(at));
+  return root.innerHTML;
+};
+const styledBody = (withFootnotes, depth = 0) => {
   // Split swipe/collage gallery blocks first, mirroring styledImageBody in
   // the app so galleries keep their exact 8px margin without adding blank
   // lines from surrounding markers.
-  const normalized = String(value ?? '').replace(/\r\n?/g, '\n');
-  const withFootnotes = depth === 0 ? renderFootnotes(normalized) : normalized;
   const galleryRe = /<!--images:(swipe|collage)-->\s*((?:(?:!\[[^\]]*\]\([^)\s]+\)|<!--video:[^>\s]+-->)\s*)+)<!--\/images-->/g;
   const root = document.createElement('div');
   let at = 0;
