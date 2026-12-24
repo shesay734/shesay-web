@@ -119,6 +119,7 @@ const usageKind = kind => {
     case 'Publication': return t('publication');
     case 'Avatar': return t('usageAvatar');
     case 'Profile background': return t('profileBackground');
+    case 'Forum background': return t('forumBackground');
     case 'Group avatar': return t('usageGroupAvatar');
     case 'Group background': return t('roomBackground');
     case 'Group chat': return t('usageGroupChat');

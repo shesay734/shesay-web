@@ -78,7 +78,7 @@
 .share-page .shared-post .body mark.md-mark-brown { background: rgba(176, 137, 104, .4); }
 .share-page .shared-post .body mark.md-mark-white { background: rgba(173, 181, 189, .2); }
 .share-page .shared-post .body mark.md-mark-black { background: rgba(73, 80, 87, .33); }
-.share-page .shared-post .body span.md-hashtag { color: #bb69fb; }
+.share-page .shared-post .body a.md-hashtag { color: #bb69fb; font-weight: inherit; text-decoration: none; }
 .share-page .eyebrow { margin: 0 0 24px; color: #111111; font-size: 10px; font-weight: 750; letter-spacing: .18em; }
 .share-page h1 { margin: 14px 0 0; color: var(--ink); font-size: clamp(28px, 4.5vw, 42px); line-height: 1.25; letter-spacing: -.035em; overflow-wrap: anywhere; }
 .share-page .meta { color: var(--muted); font-size: 13px; line-height: 1.6; overflow-wrap: anywhere; }

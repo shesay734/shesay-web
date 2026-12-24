@@ -8,7 +8,7 @@ import { toast } from '../ui.js';
 import { ActionSheet } from '../components/ActionSheet.jsx';
 import { Sheet } from '../components/Sheet.jsx';
 import { FabBar } from '../components/FabBar.jsx';
-import { sheet } from '../components/dialogs.jsx';
+import { ask, sheet } from '../components/dialogs.jsx';
 import { matchesContentSearch } from '../search.js';
 
 // drafts_page.dart: Report / Daily / Novel / Publication. Tap opens the
@@ -172,7 +172,6 @@ export default function Drafts() {
   const [picked, setPicked] = useState(new Set());
   const [menu, setMenu] = useState(null); // long-pressed draft
   const [manageMenu, setManageMenu] = useState(false);
-  const [ask, setAsk] = useState(null);
   const [busy, setBusy] = useState(false);
   const [query, setQuery] = useState('');
   const press = useRef(null);
@@ -189,20 +188,22 @@ export default function Drafts() {
     onTouchEnd: () => { if (press.current) clearTimeout(press.current.timer); press.current = null; },
   });
 
-  const removeOne = d => setAsk({ title: t('permanentlyDeleteDraft'), message: t('irreversible'), run: async () => {
+  const removeOne = async d => {
+    if (!(await ask({ title: t('permanentlyDeleteDraft'), message: t('irreversible'), confirmLabel: t('delete'), danger: true }))) return;
     const { error } = await deleteDraft(d);
     if (error) { toast(t('deleteFailed')); return; }
     setAll(list => list.filter(x => x !== d));
     toast(t('deleted'));
-  } });
-  const removeSelected = () => setAsk({ title: t('deleteDraft'), message: t('confirmDeleteDraftDesc'), run: async () => {
+  };
+  const removeSelected = async () => {
+    if (!(await ask({ title: t('deleteDraft'), message: t('confirmDeleteDraftDesc'), confirmLabel: t('delete'), danger: true }))) return;
     setBusy(true);
     let failedAny = false;
     for (const d of selected) { const { error } = await deleteDraft(d); if (error) failedAny = true; }
     setBusy(false);
     toast(t(failedAny ? 'deleteFailed' : 'deleted'));
     setPicked(new Set()); setManaging(false); reload();
-  } });
+  };
   // Bring online: standalone posts and follow-ups directly, a publication's
   // contents through list_publication_contents; review starts as in the app.
   const listSelected = async () => {
@@ -324,7 +325,6 @@ export default function Drafts() {
           { label: t('permanentlyDelete'), danger: true, onClick: removeSelected },
         ]} />
       )}
-      {ask && <Sheet title={ask.title} danger confirmLabel={t('delete')} onClose={() => setAsk(null)} onConfirm={() => { const run = ask.run; setAsk(null); run(); }}><p class="sheet-text">{ask.message}</p></Sheet>}
     </div>
   );
 }

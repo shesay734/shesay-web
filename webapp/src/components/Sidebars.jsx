@@ -75,7 +75,7 @@ export function LeftNav({ path, onNavigate }) {
         <Item to="/bookmarks" icon="bookmarkBorder" label={t('tracking')} path={path} onNavigate={onNavigate} />
         <Item to="/notifications" icon="notifications" label={t('notificationTitle')} path={path} dot={unread > 0} onNavigate={onNavigate} />
         <Item to="/search" icon="search" label={t('search')} path={path} onNavigate={onNavigate} />
-        <Item to="/wallet" icon="wallet" label={t('walletLabel')} path={path} onNavigate={onNavigate} />
+        <Item to="/cloud" icon="cloudOutlined" label={t('cloudStorage')} path={path} onNavigate={onNavigate} />
       </div>
       <div class="nav-writes">
         {write('/write/daily', 'primary', 'editOutlined', t('writeDaily'))}
@@ -98,7 +98,7 @@ export function RightNav({ path, onNavigate }) {
       <Item to="/account" icon="account" label={t('accountManagement')} path={path} onNavigate={onNavigate} />
       <Item to="/privacy" icon="lock" label={t('privacySettings')} path={path} onNavigate={onNavigate} />
       <Item to="/language" icon="translate" label={t('language')} path={path} onNavigate={onNavigate} />
-      <Item to="/cloud" icon="cloud" label={t('cloudStorage')} path={path} onNavigate={onNavigate} />
+      <Item to="/wallet" icon="wallet" label={t('walletLabel')} path={path} onNavigate={onNavigate} />
       <Item to="/scan" icon="qrScanner" label={t('scan')} path={path} onNavigate={onNavigate} />
       <Item to="/about" icon="info" label={t('about')} path={path} dot={aboutNew} dotClass=" purple" onNavigate={onNavigate} />
       <a class="nav-download" href="/app.html#downloads" title={t('webDownloadApp')}>

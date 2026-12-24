@@ -16,10 +16,10 @@ const snapKey = () => `feed_snapshot_v1_${session()?.user?.id || 'guest'}`;
 const readSnap = () => { try { return JSON.parse(localStorage.getItem(snapKey()) || 'null'); } catch (_) { return null; } };
 const saveSnap = posts => { try { localStorage.setItem(snapKey(), JSON.stringify(posts.slice(0, 12))); } catch (_) {} };
 
-function FlowList({ filters, search, header }) {
+function FlowList({ filters, search, tag, header }) {
   const [items, setItems] = useState([]);
   const snapshot = useRef(false);
-  const plain = !search && !filters.unfinished && !filters.completed && !filters.recentWeek;
+  const plain = !search && !tag && !filters.unfinished && !filters.completed && !filters.recentWeek;
   const [state, setState] = useState('loading'); // loading | idle | done | failed
   const feed = useRef(null);
   const busy = useRef(false);
@@ -55,7 +55,7 @@ function FlowList({ filters, search, header }) {
 
   useEffect(() => {
     const reset = () => {
-      feed.current = createFeed({ filters, search });
+      feed.current = createFeed({ filters, search, tag });
       const snap = plain ? readSnap() : null;
       snapshot.current = !!(snap && snap.length);
       if (snapshot.current) loadVerdicts(snap.flatMap(p => listImageUrls(p)));
@@ -67,7 +67,7 @@ function FlowList({ filters, search, header }) {
     reset();
     let last = session()?.user?.id;
     return onSession(s => { if ((s?.user?.id) !== last) { last = s?.user?.id; reset(); } });
-  }, [JSON.stringify(filters), search]);
+  }, [JSON.stringify(filters), search, tag]);
 
   useEffect(() => {
     const node = sentinel.current;

@@ -56,3 +56,17 @@ export function postQuoteToken(data) {
   bytes.forEach(b => { bin += String.fromCharCode(b); });
   return `<!--postquote:${btoa(bin).replace(/\+/g, '-').replace(/\//g, '_')}-->`;
 }
+
+// post_hashtags.dart hashtagsIn / originalHashtag: the tags of a text in
+// reading order, and the author's own tag behind one a translation changed
+// (#地震 → #earthquake): the one at the same place in the original.
+const HASHTAG_RE = /(?<![A-Za-z0-9_#＃&/\\])[#＃]([\p{L}\p{N}\p{M}_]+(?:-[\p{L}\p{N}\p{M}_]+)*)/gu;
+export const hashtagsIn = text => [...String(text || '').matchAll(HASHTAG_RE)].map(m => m[1]).filter(tag => !/^[0-9_-]+$/.test(tag));
+export function originalHashtag(tapped, shown, original) {
+  const originals = hashtagsIn(original);
+  const same = originals.find(tag => tag.toLowerCase() === tapped.toLowerCase());
+  if (same) return same;
+  const shownTags = hashtagsIn(shown);
+  const index = shownTags.indexOf(tapped);
+  return index >= 0 && shownTags.length === originals.length ? originals[index] : tapped;
+}

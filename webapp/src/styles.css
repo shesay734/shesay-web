@@ -44,6 +44,10 @@ a { color: inherit; text-decoration: none; }
 .card-head.daily .card-meta { margin-top: 0; line-height: 1; }
 .card-status { margin-left: 6px; color: #757575; }
 .card-status.done { color: #000; }
+/* The glyph is blank for 5/24 of its width at the right: the pin itself ends at the edge. */
+.card-pin { margin-left: auto; flex: none; display: flex; transform: translateX(calc(16px * 5 / 24)); }
+.card.holdable { -webkit-touch-callout: none; }
+@media (pointer: coarse) { .card.holdable { user-select: none; -webkit-user-select: none; } }
 .card-title { font-size: 17px; font-weight: 700; line-height: 1.3; margin: 7px 0 0; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; overflow-wrap: anywhere; }
 .card-text { margin: 5px 0 0; font-size: 14px; color: #333; line-height: 1.5; white-space: pre-line; display: -webkit-box; -webkit-line-clamp: 10; -webkit-box-orient: vertical; overflow: hidden; overflow-wrap: anywhere; }
 .card-text.daily { margin-top: 8px; }
@@ -113,6 +117,11 @@ span.metric { padding: 0; }
 .post-metric.on { color: #000; font-weight: 600; }
 .post-metric.on svg { fill: #000; }
 .post-time { font-size: 12px; color: rgba(0,0,0,.87); }
+.toc-toggle { margin-left: auto; font-size: 12px; color: var(--purple); }
+.toc button { display: block; width: 100%; padding: 0; color: #555; font-size: 15px; line-height: 1.7; text-align: left; overflow-wrap: anywhere; }
+/* One empty body line before the text. */
+.toc { margin-bottom: 25.5px; }
+.post-body :is(h1, h2, h3, h4, h5, h6) { scroll-margin-top: 66px; }
 .post .post-body { font-size: 15px; line-height: 1.7; }
 .post-author { display: flex; align-items: center; min-width: 0; }
 .post.daily .post-author { margin-bottom: 15px; }
@@ -211,6 +220,8 @@ span.metric { padding: 0; }
 .pub-info strong { font-size: 15px; }
 .pub-info span { font-size: 13px; color: #555; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
 .page-title { font-size: 20px; margin: 0; padding: 30px 13px 30px; overflow-wrap: anywhere; }
+/* 30 px under the title as seen: a post card starts with 13 of its own. */
+.tag-page .page-title { padding-bottom: 17px; }
 .page-title-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding-right: 13px; }
 .page-title-row .page-title { flex: 1; min-width: 0; }
 .title-link { flex: none; font-size: 12px; color: #8a3fd1; }

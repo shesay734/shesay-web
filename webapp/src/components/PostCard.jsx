@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'preact/hooks';
+import { useEffect, useRef, useState } from 'preact/hooks';
 import { t } from '../i18n.js';
 import { relativeTime, compactCount, previewText, listImageUrls, isCompleted } from '../format.js';
 import { Avatar } from './Avatar.jsx';
@@ -76,7 +76,8 @@ function useRowTranslation(post, preview, followUpText) {
 }
 
 // ui_post_list_items.dart: AppReportPostListItem / AppDailyPostListItem.
-export function PostCard({ post: initial }) {
+// `onMenu`: long press (or right click), on the author's own profile.
+export function PostCard({ post: initial, pinned = false, onMenu }) {
   const [post, setPost] = useState(initial);
   useEffect(() => onPostPatch((id, patch) => { if (id === String(initial.id)) setPost(p => ({ ...p, ...patch })); }), [initial.id]);
   const daily = post.post_type === 'daily';
@@ -87,8 +88,15 @@ export function PostCard({ post: initial }) {
   const followUp = post.latest_follow_up && typeof post.latest_follow_up === 'object' ? post.latest_follow_up : null;
   const done = isCompleted(post);
   const tr = useRowTranslation(post, preview, followUp?.content ? previewText(followUp.content) : '');
+  const press = useRef(null);
+  const hold = onMenu ? {
+    onContextMenu: e => { e.preventDefault(); if (press.current) clearTimeout(press.current.timer); press.current = null; onMenu(post); },
+    onTouchStart: e => { const p = e.touches[0]; press.current = { x: p.clientX, y: p.clientY, timer: setTimeout(() => { press.current = null; onMenu(post); }, 500) }; },
+    onTouchMove: e => { const q = press.current, p = e.touches[0]; if (q && (Math.abs(p.clientX - q.x) > 10 || Math.abs(p.clientY - q.y) > 10)) { clearTimeout(q.timer); press.current = null; } },
+    onTouchEnd: () => { if (press.current) clearTimeout(press.current.timer); press.current = null; },
+  } : {};
   return (
-    <article class="card" onClick={open}>
+    <article class={`card${onMenu ? ' holdable' : ''}`} onClick={open} {...hold}>
       <header class={`card-head${daily ? ' daily' : ''}`}>
         <Avatar url={post.author_avatar_url} admin={isAdminRole(post.author_role)} onClick={author} />
         <div class="card-who">
@@ -99,6 +107,7 @@ export function PostCard({ post: initial }) {
             {tr.foreign && <button class="card-translate" onClick={tr.toggle}>{tr.busy ? <span class="spinner small" /> : t(tr.original ? 'showTranslation' : 'showOriginal')}</button>}
           </span>
         </div>
+        {pinned && <span class="card-pin"><Icon name="pushPin" size={16} color="#bb69fb" /></span>}
       </header>
       {!daily && <h2 class="card-title">{tr.title || t('noTitle')}</h2>}
       {preview && <p class={`card-text${media.length ? ' with-media' : ''}${daily ? ' daily' : ''}`}>{tr.text}</p>}

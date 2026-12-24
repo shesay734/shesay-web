@@ -7,6 +7,7 @@ export const routes = [
   { re: /^\/post\/([\w-]+)$/, load: () => import('./pages/Post.jsx'), params: ['id'] },
   { re: /^\/user\/([\w-]+)$/, load: () => import('./pages/Profile.jsx'), params: ['id'] },
   { re: /^\/search(?:\/(.+))?$/, load: () => import('./pages/SearchPage.jsx'), params: ['q'] },
+  { re: /^\/tag\/(.+)$/, load: () => import('./pages/TagPosts.jsx'), params: ['tag'] },
   { re: /^\/bookmarks$/, load: () => import('./pages/Bookmarks.jsx') },
   { re: /^\/notifications$/, load: () => import('./pages/Notifications.jsx') },
   { re: /^\/wallet$/, load: () => import('./pages/Wallet.jsx') },

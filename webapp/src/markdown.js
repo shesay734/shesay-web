@@ -168,6 +168,7 @@ const CALLOUT_GROUPS = {
   warning: 'warning', question: 'warning', help: 'warning',
   caution: 'caution', danger: 'caution', error: 'caution', bug: 'caution',
 };
+const tagHref = tag => `#/tag/${encodeURIComponent(tag)}`;
 const enhanceInlineTextNodes = root => {
   const highlightRe = /==(?:(🔴|🟠|🟡|🟢|🔵|🟣|🟤|⚪|⚫)[ \t]*)?(?=[^\s=])(.+?)(?<=[^\s=])==/gu;
   const hashtagRe = /(?<![A-Za-z0-9_#＃&/\\])[#＃]([\p{L}\p{N}\p{M}_]+(?:-[\p{L}\p{N}\p{M}_]+)*)/gu;
@@ -204,10 +205,12 @@ const enhanceInlineTextNodes = root => {
     return mark;
   });
   applyPattern(hashtagRe, m => {
-    const span = document.createElement('span');
-    span.className = 'md-hashtag';
-    span.textContent = m[0];
-    return span;
+    // Opens the posts that use the tag (pages/TagPosts.jsx).
+    const link = document.createElement('a');
+    link.className = 'md-hashtag';
+    link.setAttribute('href', tagHref(m[1]));
+    link.textContent = m[0];
+    return link;
   }, m => allDigitsRe.test(m[1]));
 };
 const enhanceCallouts = root => {
@@ -464,4 +467,4 @@ const styledBody = (withFootnotes, depth = 0) => {
   return root.innerHTML;
 };
 
-export { bodyHtml, layoutGallery };
+export { bodyHtml, layoutGallery, tagHref };

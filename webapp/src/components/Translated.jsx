@@ -4,7 +4,7 @@ import { needsTranslation, translationByDefault, translate } from '../translate.
 
 // Original / Translation above a text in another language than the reader's;
 // which one shows first follows Language and Translation.
-export function TranslatedBody({ content, title = '', Body, Title, between }) {
+export function TranslatedBody({ content, title = '', Body, Title, between, onHeadings }) {
   const foreign = needsTranslation(`${title}\n${content || ''}`);
   const [translated, setTranslated] = useState(foreign && translationByDefault());
   const [text, setText] = useState(null);
@@ -30,7 +30,7 @@ export function TranslatedBody({ content, title = '', Body, Title, between }) {
           {busy && <span class="spinner small" />}
         </div>
       )}
-      <Body content={translated && text !== null ? text : content} />
+      <Body content={translated && text !== null ? text : content} original={content} onHeadings={onHeadings} />
     </>
   );
 }

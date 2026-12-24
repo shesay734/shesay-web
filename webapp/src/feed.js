@@ -10,7 +10,7 @@ const PAGE = 12;
 const read = key => { try { return JSON.parse(localStorage.getItem(key) || '[]'); } catch (_) { return []; } };
 const write = (key, list) => { try { localStorage.setItem(key, JSON.stringify(list.slice(-2000))); } catch (_) {} };
 
-export function createFeed({ filters = {}, search = null } = {}) {
+export function createFeed({ filters = {}, search = null, tag = null } = {}) {
   const uid = session()?.user?.id || null;
   const key = uid ? `feed_pending_${uid}` : 'feed_seen_guest';
   const seen = new Set();
@@ -18,7 +18,7 @@ export function createFeed({ filters = {}, search = null } = {}) {
   const seed = String(Date.now());
   // Recommendations are for members (get_unseen_feed_bundle needs an
   // account); visitors who are not signed in get "All" straight away.
-  const recommends = !!uid && !search;
+  const recommends = !!uid && !search && !tag;
   let recommendedMore = recommends;
   let allOffset = 0, allMore = true, prefetchedAll = null;
   const completed = filters.completed ? true : filters.unfinished ? false : null;
@@ -77,11 +77,14 @@ export function createFeed({ filters = {}, search = null } = {}) {
       let page = allOffset === 0 ? prefetchedAll : null;
       prefetchedAll = null;
       if (!page) {
-        const { data, error } = await sb.rpc('get_visible_feed_bundle', {
+        // A tag's page: the posts that use it, newest first.
+        const { data, error } = await (tag ? sb.rpc('get_tag_feed_bundle', {
+          p_tag: tag, p_offset: allOffset, p_limit: PAGE, p_locale: lang,
+        }) : sb.rpc('get_visible_feed_bundle', {
           p_offset: allOffset, p_limit: PAGE, p_post_types: ['report', 'daily'], p_author_ids: null,
           p_completed_only: !!filters.completed, p_unfinished_only: !!filters.unfinished,
           p_recent_week: !!filters.recentWeek, p_search: search, p_locale: lang,
-        });
+        }));
         if (error) throw error;
         page = data;
       }

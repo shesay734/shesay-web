@@ -53,7 +53,7 @@
 .post-body mark.md-mark-brown { background: rgba(176, 137, 104, .4); }
 .post-body mark.md-mark-white { background: rgba(173, 181, 189, .2); }
 .post-body mark.md-mark-black { background: rgba(73, 80, 87, .33); }
-.post-body span.md-hashtag { color: #bb69fb; }
+.post-body a.md-hashtag { color: #bb69fb; font-weight: inherit; text-decoration: none; }
 .post-body { color: #1f1f1f; font-size: 16px; line-height: 1.95; overflow-wrap: anywhere; }
 .post-body .body-image { display: block; max-width: 100%; height: auto; margin: 0 auto; border-radius: 16px; }
 .post-body .body-video { width: 100%; max-height: 75vh; background: #000; }

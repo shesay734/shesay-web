@@ -9,6 +9,9 @@ import { FabBar } from '../components/FabBar.jsx';
 import { profileAccent } from '../accent.js';
 import { listImageUrls } from '../format.js';
 import { toast } from '../ui.js';
+import { ActionSheet } from '../components/ActionSheet.jsx';
+import { ask } from '../components/dialogs.jsx';
+import { confirmAndDelistPost } from '../postActions.js';
 
 // l10n: report daily publication
 const TABS = [['report', 'report'], ['daily', 'daily'], ['publication', 'publication']];
@@ -29,6 +32,7 @@ export default function Profile({ id }) {
   // colour read from the picture), shown together once both are ready, as
   // in the app; null = no background.
   const [bg, setBg] = useState(null);
+  const [menu, setMenu] = useState(null); // long-pressed post of mine
   const loading = useRef({});
   const sentinel = useRef(null);
   const uid = session()?.user?.id || null;
@@ -50,7 +54,7 @@ export default function Profile({ id }) {
       if (!row) continue;
       if (type === 'publication' && row.status && row.status !== 'listed') continue;
       if (type !== 'publication' && (row.publication_id || row.parent_content_type === 'publication')) continue;
-      rows.push({ ...row, __is_liked: !!uid && item.is_liked === true, __is_tracked: !!uid && item.is_tracked === true });
+      rows.push({ ...row, __profile_pinned: item.is_pinned === true, __is_liked: !!uid && item.is_liked === true, __is_tracked: !!uid && item.is_tracked === true });
     }
     loadVerdicts(rows.flatMap(listImageUrls));
     setLists(l => {
@@ -111,6 +115,25 @@ export default function Profile({ id }) {
     setBlocked(!blocked);
   }
 
+  // author_profile_page.dart _showOwnPostMenu: pin, delist or permanently
+  // delete one of my own posts.
+  const act = async (fn, params, failedText, doneText) => {
+    const { error } = await sb.rpc(fn, params);
+    if (error) { toast(t(failedText)); return; }
+    if (doneText) toast(t(doneText));
+    await load(tab, true);
+  };
+  // l10n: opFailed pinFailed deleteFailed deleted
+  const pin = row => act('set_profile_post_pinned', { target_post_id: row.id, should_pin: !row.__profile_pinned }, row.__profile_pinned ? 'opFailed' : 'pinFailed');
+  const delist = async row => {
+    if (!(await confirmAndDelistPost(row))) return;
+    toast(t('unpublishedToDrafts'));
+    await load(tab, true);
+  };
+  const remove = async row => {
+    if (await ask({ title: t('permanentlyDelete'), message: t('irreversible'), confirmLabel: t('delete'), danger: true })) await act('delete_own_post', { target_post_id: row.id }, 'deleteFailed', 'deleted');
+  };
+
   if (failed) return <p class="empty">{t('loadFailed')}</p>;
   if (!header) return <div class="page-loading"><span class="spinner" /></div>;
   const p = header.profile || {};
@@ -140,10 +163,15 @@ export default function Profile({ id }) {
       {list && list.rows.length === 0 && <p class="empty">{list.failed ? t('loadFailed') : t('noContent')}</p>}
       {list && list.rows.map((row, i) => (
         <div class={`feed-row${i === list.rows.length - 1 ? ' last' : ''}`} key={row.id}>
-          {tab === 'publication' ? <PublicationRow row={row} /> : <PostCard post={{ ...row, author_nickname: p.nickname, author_avatar_url: p.avatar_url, author_role: p.role }} />}
+          {tab === 'publication' ? <PublicationRow row={row} /> : <PostCard post={{ ...row, author_nickname: p.nickname, author_avatar_url: p.avatar_url, author_role: p.role }} pinned={row.__profile_pinned} onMenu={id === uid ? () => setMenu(row) : undefined} />}
         </div>
       ))}
       <div ref={sentinel} class="feed-end">{list?.more && <span class="spinner small" />}</div>
+      {menu && <ActionSheet onClose={() => setMenu(null)} options={[
+        { label: t(menu.__profile_pinned ? 'unpinAction' : 'pinAction'), onClick: () => pin(menu) },
+        { label: t('unpublish'), onClick: () => delist(menu) },
+        { label: t('permanentlyDelete'), onClick: () => remove(menu) },
+      ]} />}
       {id === uid ? (
         <FabBar primary={[{ label: t('authorDashboard'), href: '#/dashboard' }, { label: t('drafts'), href: '#/drafts' }]} />
       ) : (

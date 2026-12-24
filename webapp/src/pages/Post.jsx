@@ -3,7 +3,8 @@ import { t } from '../i18n.js';
 import { sb, session, loginUrl } from '../sb.js';
 import { lang } from '../i18n.js';
 import { relativeTime, dateTime } from '../format.js';
-import { bodyHtml, layoutGallery } from '../markdown.js';
+import { bodyHtml, layoutGallery, tagHref } from '../markdown.js';
+import { hashtagsIn, originalHashtag } from '../editorTools.js';
 import { loadVerdicts, mediaView } from '../media.js';
 import { Avatar } from '../components/Avatar.jsx';
 import { Icon } from '../icons.jsx';
@@ -15,7 +16,9 @@ import { toggleLike, toggleBookmark } from '../feed.js';
 import '../markdown.css';
 import { openedPosts, recordVisit, patchPost } from '../store.js';
 import { ActionSheet } from '../components/ActionSheet.jsx';
-import { Sheet } from '../components/Sheet.jsx';
+import { ask } from '../components/dialogs.jsx';
+import { confirmAndDelistPost } from '../postActions.js';
+import { TocList, headingsOf } from '../components/Toc.jsx';
 import { openReport } from './Report.jsx';
 import { toast } from '../ui.js';
 
@@ -48,15 +51,25 @@ async function applyVerdicts(root) {
   }
 }
 
-function Body({ content }) {
+// `original`: the author's text when `content` may be its translation. A tag
+// the translation changed still opens the author's own tag.
+// `onHeadings`: gets the headings of the text shown, for the contents list.
+function Body({ content, original, onHeadings }) {
   const ref = useRef(null);
   const html = useMemo(() => bodyHtml(content || ''), [content]);
   useEffect(() => {
     const root = ref.current;
     if (!root) return;
     root.querySelectorAll('img.body-image').forEach(img => img.addEventListener('error', () => img.remove()));
+    if (original && original !== content) {
+      root.querySelectorAll('a.md-hashtag').forEach(a => {
+        const [tag] = hashtagsIn(a.textContent);
+        if (tag) a.setAttribute('href', tagHref(originalHashtag(tag, content, original)));
+      });
+    }
     applyVerdicts(root);
-  }, [html]);
+    onHeadings?.(headingsOf(root));
+  }, [html, original]);
   return <div class="post-body" ref={ref} dangerouslySetInnerHTML={{ __html: html }} />;
 }
 
@@ -204,7 +217,10 @@ export default function Post({ id }) {
   const [replyTo, setReplyTo] = useState(null);
   const [menuOpen, setMenuOpen] = useState(false);
   const [commentMenu, setCommentMenu] = useState(null);
-  const [ask, setAsk] = useState(null); // { title, message, label, danger, run }
+  // The headings by text: the main text's, then each follow-up's.
+  const [found, setFound] = useState({});
+  const collect = key => list => setFound(f => ({ ...f, [key]: list }));
+  const [tocOpen, setTocOpen] = useState(false);
   const [delisted, setDelisted] = useState(false);
   const [completion, setCompletion] = useState({ loaded: false, failed: false, pendingId: null, mine: false, approved: false });
   const [applying, setApplying] = useState(false);
@@ -302,17 +318,13 @@ export default function Post({ id }) {
     return true;
   }
   useEffect(() => { if (uid && post?.author_id === uid && post.post_type === 'report') loadCompletion(); }, [post?.author_id]);
-  const confirmThen = (title, message, label, run, danger = false) => setAsk({ title, message, label, run, danger });
+  const confirmThen = async (title, message, confirmLabel, run, danger = false) => { if (await ask({ title, message, confirmLabel, danger })) await run(); };
   async function listAll() {
     const { error } = await sb.rpc('list_post_all', { target_post_id: id });
     if (error) { toast(t('listFailed')); return; }
     setDelisted(false); reloadUpdates(); toast(t('listedStatus'));
   }
-  const delistAll = () => confirmThen(t('backToDrafts'), t(post.post_type === 'report' ? 'backToDraftsDesc' : 'backToDraftsDescPost'), t('confirmReturn'), async () => {
-    const { error } = await sb.rpc('delist_post_all', { target_post_id: id });
-    if (error) { toast(t('opFailed')); return; }
-    go(`/user/${uid}`);
-  }, true);
+  const delistAll = async () => { if (await confirmAndDelistPost(post)) go(`/user/${uid}`); };
   const archiveLatest = () => {
     const list = Array.isArray(shared?.updates) ? shared.updates : [];
     if (!list.length) { toast(t('noDelistable')); return; }
@@ -513,12 +525,14 @@ export default function Post({ id }) {
   );
   // _buildMetricsRow: views, likes, bookmarks, publish time.
   const metric = (icon, count, on) => <span class={`post-metric${on ? ' on' : ''}`}><Icon name={icon} size={13} />{count || 0}</span>;
+  const headings = [found.main, ...(locked ? [] : updates).map(u => !u.locked && found[u.id])].flatMap(list => list || []);
   const metrics = (
     <div class="post-metrics">
       {metric('visibility', post.view_count, true)}
       {metric(post.__is_liked ? 'favorite' : 'favoriteBorder', post.like_count, !!post.__is_liked)}
       {metric(post.__is_tracked ? 'bookmark' : 'bookmarkBorder', post.track_count, !!post.__is_tracked)}
       <span class="post-time">{dateTime(post.published_at || post.created_at)}</span>
+      {headings.length > 0 && <button class="toc-toggle" aria-expanded={tocOpen} onClick={() => setTocOpen(o => !o)}>{t(tocOpen ? 'collapseTableOfContents' : 'openTableOfContents')}</button>}
     </div>
   );
 
@@ -526,7 +540,8 @@ export default function Post({ id }) {
     <div class="post-page">
       <article class={`post${isDaily ? ' daily' : ''}`}>
         {isDaily && authorRow}
-        <TranslatedBody content={content} Body={Body} between={metrics}
+        <TranslatedBody content={content} Body={Body} onHeadings={collect('main')}
+          between={<>{metrics}{tocOpen && headings.length > 0 && <TocList headings={headings} />}</>}
           title={!isDaily ? (post.title || shared?.title || '') : ''}
           Title={!isDaily ? (({ text }) => <h1 class="post-title">{text || t('noTitle')}</h1>) : null} />
         {locked && <div class="locked-note">{t('webPaidContentNotice')}</div>}
@@ -539,7 +554,7 @@ export default function Post({ id }) {
               <div key={u.id}>
                 <section class="post-update">
                   <div class="post-update-time">{dateTime(u.created_at)}</div>
-                  {u.locked ? <div class="locked-note">{t('webPaidContentNotice')}</div> : <Body content={u.content} />}
+                  {u.locked ? <div class="locked-note">{t('webPaidContentNotice')}</div> : <Body content={u.content} onHeadings={collect(u.id)} />}
                 </section>
                 {i < updates.length - 1 && <div class="full-rule" />}
               </div>
@@ -608,11 +623,6 @@ export default function Post({ id }) {
           commentMenu.user_id === uid && { label: t('deleteComment'), onClick: () => deleteComment(commentMenu) },
           { label: t('reportComment'), onClick: () => openReport('comment', commentMenu.id, commentMenu.content) },
         ]} />
-      )}
-      {ask && (
-        <Sheet title={ask.title} danger={ask.danger} confirmLabel={ask.label} onClose={() => setAsk(null)} onConfirm={() => { const run = ask.run; setAsk(null); run(); }}>
-          <p class="sheet-text">{ask.message}</p>
-        </Sheet>
       )}
     </div>
   );

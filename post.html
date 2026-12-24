@@ -7,7 +7,7 @@
   <meta name="theme-color" content="#111111">
   <title>SheSay post</title>
   <link rel="stylesheet" href="site.css?v=20261218f">
-  <link rel="stylesheet" href="share.css?v=20261218h">
+  <link rel="stylesheet" href="share.css?v=20261223a">
 </head>
 <body class="share-page share-post">
   <main class="share-shell">
@@ -247,10 +247,12 @@
         return mark;
       });
       applyPattern(hashtagRe, m => {
-        const span = document.createElement('span');
-        span.className = 'md-hashtag';
-        span.textContent = m[0];
-        return span;
+        // Opens the posts that use the tag in the web app.
+        const link = document.createElement('a');
+        link.className = 'md-hashtag';
+        link.setAttribute('href', `/web/#/tag/${encodeURIComponent(m[1])}`);
+        link.textContent = m[0];
+        return link;
       }, m => allDigitsRe.test(m[1]));
     };
     const enhanceCallouts = root => {
