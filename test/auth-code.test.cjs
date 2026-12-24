@@ -7,7 +7,7 @@ for (const [next, expected] of [['/post.html?id=post', '/post.html?id=post'], ['
   const elements = new Map();
   for (const [, id] of html.matchAll(/id="([^"]+)"/g)) {
     const classes = new Set();
-    elements.set(id, {value: '', classList: {
+    elements.set(id, {parentElement: {classList: {toggle() {}}}, value: '', classList: {
       toggle(n, v) { v ? classes.add(n) : classes.delete(n); },
       add(n) { classes.add(n); }, remove(n) { classes.delete(n); },
       contains(n) { return classes.has(n); },
@@ -15,12 +15,12 @@ for (const [next, expected] of [['/post.html?id=post', '/post.html?id=post'], ['
   }
   const calls = [];
   let destination;
-  const context = vm.createContext({
-    document: {getElementById: id => elements.get(id)},
+  const context = vm.createContext({ MutationObserver: class { observe() {} },
+    document: {documentElement: {lang: 'en'}, querySelectorAll: () => [], getElementById: id => elements.get(id)},
     window: {}, URLSearchParams, setTimeout() {}, history: {replaceState() {}},
     location: {search: '?next=' + encodeURIComponent(next), hash: '', replace(v) { destination = v; }},
     SheSay: {
-      client: {auth: {
+      client: {auth: {getSession: async () => ({data: {session: null}}), 
         async verifyOtp(args) { calls.push(['verify', args]); return {}; },
       }},
       async sendCode(args) { calls.push(['send', args]); return {ok: true}; },
@@ -34,6 +34,7 @@ for (const [next, expected] of [['/post.html?id=post', '/post.html?id=post'], ['
   assert.equal(get('passwordField').classList.contains('hidden'), true);
   assert.equal(get('verifyFields').classList.contains('hidden'), false);
   assert.equal(get('registrationNote').classList.contains('hidden'), true);
+  get('consent').checked = true;
   get('email').value = 'reader@example.com';
   vm.runInContext("captchaToken = 'test-captcha'", context);
   await get('sendCode').onclick();

@@ -9,7 +9,7 @@ function setup({width = 380, fail = false, pending = false} = {}) {
   const elements = new Map();
   for (const [, id] of html.matchAll(/id="([^"]+)"/g)) {
     const classes = new Set();
-    elements.set(id, {value: '', clientWidth: width, classList: {
+    elements.set(id, {parentElement: {classList: {toggle() {}}}, value: '', clientWidth: width, classList: {
       toggle(n, v) { v ? classes.add(n) : classes.delete(n); },
       add(n) { classes.add(n); }, remove(n) { classes.delete(n); },
       contains(n) { return classes.has(n); },
@@ -28,7 +28,8 @@ function setup({width = 380, fail = false, pending = false} = {}) {
   };
   // auth-guard: the first successful request returns a human pass.
   let pass = null;
-  const codeRequests = [];
+  const codeRequests = [], fusions = [];
+  let startDone;
   const sendCode = async args => {
     codeRequests.push(args);
     if (fail) throw Object.assign(new Error('Request failed'), {code: 'send_failed'});
@@ -36,23 +37,26 @@ function setup({width = 380, fail = false, pending = false} = {}) {
     return {ok: true};
   };
   const context = vm.createContext({
-    document: {getElementById: id => elements.get(id)}, window,
+    MutationObserver: class { observe() {} },
+    document: {documentElement: {lang: 'en'}, querySelectorAll: () => [], getElementById: id => elements.get(id)}, window,
     URLSearchParams, setTimeout(fn) { timers.push(fn); }, history: {replaceState() {}},
     location: {search: '', hash: '', replace() {}},
     SheSay: {
-      client: {auth: {signInWithPassword: request}},
+      client: {auth: {signInWithPassword: request, getSession: async () => ({data: {session: null}})}},
       sendCode, humanPass: () => pass,
+      fusion: async (action, payload) => { fusions.push({action, sentBefore: codeRequests.length}); if (action === 'startEmailRegistration') await new Promise(r => { startDone = r; }); return {challengeId: 'c1', payload}; },
     },
   });
   vm.runInContext(html.match(/<script>([\s\S]*?)<\/script>/)[1], context);
   const get = id => elements.get(id);
+  get('consent').checked = true;
   get('email').value = 'fixture@example.invalid';
   get('password').value = 'test-only';
   // Turnstile's script calls the onload hook once it is ready.
   context.window.renderCaptcha();
   const verify = token => { config.callback(token); };
   const tick = () => timers.shift()();
-  return {context, window, get, calls, codeRequests, renders, resets, verify, tick,
+  return {fusions, finishStart: () => startDone(), context, window, get, calls, codeRequests, renders, resets, verify, tick,
     config: () => config, settle: () => settle()};
 }
 
@@ -156,4 +160,18 @@ test('script load failure reports a recoverable error without submitting credent
   s.window.onTurnstileLoadError();
   assert.match(s.get('notice').textContent, /reload this page/);
   assert.equal(s.calls.length, 0);
+});
+
+test('sign-up sends the code without waiting for the registration to start', async () => {
+  const s = setup();
+  s.get('registerTab').onclick();
+  s.get('nickname').value = 'Newbie';
+  s.verify('token');
+  const sending = s.get('sendCode').onclick();
+  await new Promise(r => setImmediate(r));
+  assert.deepEqual(s.fusions.map(f => f.action), ['startEmailRegistration']);
+  assert.equal(s.codeRequests.length, 1);
+  s.finishStart();
+  await sending;
+  assert.match(s.get('notice').textContent, /code sent/i);
 });

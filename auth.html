@@ -332,12 +332,17 @@
       const token = captchaToken;
       captchaToken = '';
       tokenSpent = Boolean(token);
-      const started = mode === 'register'
-        ? await SheSay.fusion('startEmailRegistration', { email })
-        : null;
+      // Both requests run at once; the code does not wait for the first.
+      const starting = mode === 'register'
+        ? SheSay.fusion('startEmailRegistration', { email })
+        : Promise.resolve(null);
+      starting.catch(() => {});
+      let started = null;
       try {
         await SheSay.sendCode({ email, purpose: mode === 'register' ? 'signup' : mode === 'recover' ? 'recovery' : 'login', captchaToken: token });
+        started = await starting;
       } catch (error) {
+        started = await starting.catch(() => null);
         if (error.code === 'cooldown') startResendWait(error.retryAfter || 60);
         // A code may already be on its way: a resend refused for the
         // cooldown means one went out within the last minute, and a send
