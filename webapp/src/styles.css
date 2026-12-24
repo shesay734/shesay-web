@@ -95,6 +95,7 @@ span.metric { padding: 0; }
 .sheet-cancel { background: var(--line); }
 .sheet-confirm { background: linear-gradient(90deg, #c77dff, #9b4dff); color: #fff; }
 .sheet-confirm.danger { background: #e53935; }
+.sheet-confirm.black { background: #000; }
 .action-sheet { padding: 12.5px 24px calc(15px + env(safe-area-inset-bottom)) 23px; border-radius: 18px 18px 0 0; }
 .action-sheet button { display: block; width: 100%; padding: 6.2px 0; text-align: left; font-size: 16px; color: #000; line-height: 1.5; }
 .action-sheet button.danger { color: #e53935; }

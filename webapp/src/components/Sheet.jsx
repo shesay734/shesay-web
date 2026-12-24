@@ -1,7 +1,7 @@
 import { t } from '../i18n.js';
 
 // AppBottomDialog: a sheet from the bottom with Cancel + Confirm.
-export function Sheet({ title, children, onClose, onConfirm, confirmLabel, danger = false, confirmDisabled = false }) {
+export function Sheet({ title, children, onClose, onConfirm, confirmLabel, danger = false, black = false, confirmDisabled = false }) {
   return (
     <div class="sheet-backdrop" onClick={onClose}>
       <div class="sheet" role="dialog" aria-modal="true" onClick={e => e.stopPropagation()}>
@@ -9,7 +9,7 @@ export function Sheet({ title, children, onClose, onConfirm, confirmLabel, dange
         <div class="sheet-body">{children}</div>
         <div class="sheet-actions">
           <button class="sheet-cancel" onClick={onClose}>{t('cancel')}</button>
-          {onConfirm && <button class={`sheet-confirm${danger ? ' danger' : ''}`} disabled={confirmDisabled} onClick={onConfirm}>{confirmLabel || t('confirm')}</button>}
+          {onConfirm && <button class={`sheet-confirm${danger ? ' danger' : ''}${black ? ' black' : ''}`} disabled={confirmDisabled} onClick={onConfirm}>{confirmLabel || t('confirm')}</button>}
         </div>
       </div>
     </div>

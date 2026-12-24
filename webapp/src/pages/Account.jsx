@@ -100,7 +100,7 @@ export default function Account() {
         </Sheet>
       )}
       {color !== null && (
-        <Sheet title={t('profileColor')} onClose={() => setColor(null)} onConfirm={saveColor} confirmDisabled={!colorOk}>
+        <Sheet title={t('profileColor')} onClose={() => setColor(null)} onConfirm={saveColor} black confirmDisabled={!colorOk}>
           <div class="underline-with-end">
             <input class="underline-input" autoFocus maxLength={7} value={color} placeholder="#RRGGBB"
               onInput={e => { const v = e.currentTarget.value.replace(/[^#0-9a-fA-F]/g, ''); e.currentTarget.value = v; setColor(v); }} />
