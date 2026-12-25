@@ -1,0 +1,1 @@
+import{a as r,w as l,I as n}from"./index-DI757I6Q.js";function e({room:o,size:a=44}){const t=o?.avatar_url;return r("span",{class:"room-avatar",style:{width:`${a}px`,height:`${a}px`},children:t?r("img",{src:l(t),alt:"",loading:"lazy"}):r(n,{name:"cafeOutline",size:a*30/44,color:"#000"})})}export{e as R};

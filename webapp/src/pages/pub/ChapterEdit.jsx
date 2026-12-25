@@ -2,6 +2,7 @@ import { useEffect, useState } from 'preact/hooks';
 import { t } from '../../i18n.js';
 import { sb, session } from '../../sb.js';
 import { toast } from '../../ui.js';
+import { restrictionMessage } from '../../restrictions.js';
 
 // chapter_editor_page.dart: title and text of the author's own chapter.
 // Save keeps the edit (a listed chapter stays as readers have it); List
@@ -35,7 +36,7 @@ export default function ChapterEdit({ id, chapter }) {
     setBusy(true);
     const { error } = await sb.rpc('save_novel_chapter_edit', { target_chapter_id: chapter, edited_title: head, edited_content: body, submit_for_review: publish });
     setBusy(false);
-    if (error) { toast(error.message || t(publish ? 'publishRetry' : 'saveRetry')); return; }
+    if (error) { toast(restrictionMessage(error) || t(publish ? 'publishRetry' : 'saveRetry')); return; }
     if (publish) sb.functions.invoke('moderate-content', { body: { kind: 'text', chapter_id: chapter } }).catch(() => {});
     toast(t(publish ? 'submittedReview' : 'savedToDrafts'));
     history.back();

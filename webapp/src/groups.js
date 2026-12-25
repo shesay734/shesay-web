@@ -49,22 +49,6 @@ export function goBack(fallback = '#/') {
   else location.hash = fallback.replace(/^#/, '');
 }
 
-// appRestrictionMessage (app_controls.dart), the parts groups meet: account
-// and group-chat bans, and a chat mute.
-// l10n: accountBannedPermanent accountBannedUntil chatBannedPermanent chatBannedUntil roomBanned
-export function restrictionMessage(error) {
-  const message = String(error?.message || error || '').toLowerCase();
-  const when = raw => { const d = new Date(String(raw || '').toUpperCase()); return Number.isNaN(d.getTime()) ? null : dateTime(d); };
-  if (message.includes('account is permanently banned')) return t('accountBannedPermanent');
-  const account = /account is banned until (\S+)/.exec(message);
-  if (account && when(account[1])) return t('accountBannedUntil', { date: when(account[1]) });
-  if (message.includes('chat is permanently banned')) return t('chatBannedPermanent');
-  const chat = /chat is banned until (\S+)/.exec(message);
-  if (chat && when(chat[1])) return t('chatBannedUntil', { date: when(chat[1]) });
-  if (message.includes('chat permission is temporarily restricted')) return t('roomBanned');
-  return null;
-}
-
 // Item 348: a user banned from group/chat features (or the whole account)
 // cannot create new groups either (_loadGroupFeatureRestrictionMessage).
 export async function groupFeatureRestriction() {

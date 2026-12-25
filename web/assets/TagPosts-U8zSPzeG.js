@@ -1,1 +1,0 @@
-import{a as t,B as a}from"./index-BeSIXpje.js";import"./supabase-C0j3487_.js";const e={};function l({tag:s}){return t("div",{class:"tag-page",children:[t("h1",{class:"page-title",children:["#",s]}),t(a,{filters:e,tag:s})]})}export{l as default};

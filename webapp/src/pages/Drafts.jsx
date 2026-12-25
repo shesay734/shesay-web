@@ -45,7 +45,7 @@ async function loadDrafts() {
   for (const d of src.chapter_edits || []) {
     const ch = d.publication_chapters || {};
     if (ch.publication_id != null) continue;
-    all.push({ ...ch, title: d.title, content: d.content, created_at: d.updated_at, _type: 'chapter_edit', post_type: 'novel' });
+    all.push({ ...ch, title: d.title, content: d.content, updated_at: d.updated_at, _type: 'chapter_edit', post_type: 'novel' });
   }
   all.sort((a, b) => String(b.updated_at || b.created_at || '').localeCompare(String(a.updated_at || a.created_at || '')));
   // A follow-up shows its report's title; a publication's content its title.
@@ -269,6 +269,8 @@ export default function Drafts() {
   if (failed && !all) return <div class="empty">{t('loadFailed')}<div><button class="capsule" onClick={reload}>{t('retryAction')}</button></div></div>;
   if (!all) return <div class="page-loading"><span class="spinner" /></div>;
   const list = all.filter(d => category(d) === tab && matchesContentSearch(d, query));
+  // Only something in a publication has a source to clear.
+  const hasSource = selected.some(d => d._type === 'publication' || d.publication_id);
   const canList = selected.length > 0 && selected.every(d => d._type !== 'publication' && d._type !== 'chapter_edit' && d._type !== 'reviewing');
 
   return (
@@ -299,7 +301,7 @@ export default function Drafts() {
                 {d._type === 'append' && <span class="badge-append">{t('append')}</span>}
               </span>
               <span class="draft-line sub">
-                <span>{when(d.created_at)}</span>
+                <span>{when(d.updated_at || d.created_at)}</span>
                 {d._source ? <span class="draft-source"><Icon name="lensBlur" size={14} color="#bb69fb" />{d._source}</span>
                   : d._report ? <span class="draft-source">{d._report}</span> : null}
               </span>
@@ -320,7 +322,7 @@ export default function Drafts() {
       {manageMenu && (
         <ActionSheet onClose={() => setManageMenu(false)} options={[
           { label: t('bringOnlineAction'), disabled: !canList, onClick: listSelected },
-          { label: t('clearSourceAction'), onClick: clearSelected },
+          { label: t('clearSourceAction'), disabled: !hasSource, onClick: clearSelected },
           { label: t('moveToPublicationAction'), onClick: moveSelected },
           { label: t('permanentlyDelete'), danger: true, onClick: removeSelected },
         ]} />

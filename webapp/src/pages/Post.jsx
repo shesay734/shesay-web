@@ -21,6 +21,7 @@ import { confirmAndDelistPost } from '../postActions.js';
 import { TocList, headingsOf } from '../components/Toc.jsx';
 import { openReport } from './Report.jsx';
 import { toast } from '../ui.js';
+import { restrictionMessage } from '../restrictions.js';
 
 const isAdminRole = role => role === 'admin' || role === 'super_admin';
 const COMMENT_SELECT = '*, profiles!comments_user_id_fkey(nickname, avatar_url, id, role), reply_to_user:profiles!comments_reply_to_user_id_fkey(nickname, avatar_url, id, role)';
@@ -427,7 +428,11 @@ export default function Post({ id }) {
     attachments.current = new Map();
     input.current?.blur();
     const { error } = await sb.from('comments').insert(row);
-    if (error) { setDraft(before.draft); setPending(before.pending); attachments.current = before.labels; return; }
+    if (error) {
+      setDraft(before.draft); setPending(before.pending); attachments.current = before.labels;
+      toast(restrictionMessage(error) || t('publishRetry'));
+      return;
+    }
     loadComments();
   }
 

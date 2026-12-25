@@ -492,7 +492,7 @@ span.metric { padding: 0; }
 .file-row { display: flex; align-items: center; gap: 12px; padding: 10px 13px; font-size: 14px; }
 .file-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .pick { width: 20px; height: 20px; border-radius: 50%; border: 2px solid #fff; background: rgba(0,0,0,.25); flex: none; }
-.cloud-tile .pick { position: absolute; top: 6px; right: 6px; }
+.cloud-tile .pick { position: absolute; bottom: 5px; right: 5px; }
 .folder-row .pick, .file-row .pick { border-color: #9e9e9e; background: transparent; }
 .pick.on { background: var(--purple) !important; border-color: var(--purple) !important; }
 .pick.off { opacity: .3; }
@@ -1038,6 +1038,7 @@ main.page > :has(> .fab-bar) > .fab-bar { margin-top: auto; }
 /* Cloud Service: tabs, Media grid, duplicate dialog. */
 .cloud-tabs { margin-bottom: 6px; }
 .cloud-tile-used { position: absolute; top: 5px; right: 5px; display: flex; }
+.violation-mark.inside + .cloud-tile-used { top: 6px; right: 30px; }
 .cloud-tile.dragging { opacity: .4; }
 .link-purple { border: 0; background: none; padding: 0; font: inherit; font-size: 14px; font-weight: 700; color: #bb69fb; cursor: pointer; text-align: left; }
 .cloud-play { position: absolute; left: 50%; top: 50%; width: 36px; height: 36px; margin: -18px 0 0 -18px; border-radius: 50%; background: rgba(0, 0, 0, .45); pointer-events: none; }

@@ -5,6 +5,7 @@ import { go, hashQuery } from '../router.js';
 import { CloudPicker } from '../components/CloudPicker.jsx';
 import { CloudFilePicker } from '../components/CloudFilePicker.jsx';
 import { toast } from '../ui.js';
+import { restrictionMessage } from '../restrictions.js';
 import { Sheet } from '../components/Sheet.jsx';
 import { Field } from '../components/Field.jsx';
 import { activeHashtagQuery, tagSuggestions, clearTagCache, isVideoUrl, savedImageBlock, countMedia, POST_LINK_PREFIX, postQuoteToken } from '../editorTools.js';
@@ -246,8 +247,8 @@ export default function Write({ type }) {
       toast(t(waiting ? 'submittedReview' : 'publishSuccess'));
       clearTagCache();
       if (publicationId) history.back(); else go(`/user/${uid()}`);
-    } catch (_) {
-      toast(t(publish ? 'publishRetry' : 'saveRetry'));
+    } catch (error) {
+      toast(restrictionMessage(error) || t(publish ? 'publishRetry' : 'saveRetry'));
       setBusy(false);
     }
   };

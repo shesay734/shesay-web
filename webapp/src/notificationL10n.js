@@ -1,4 +1,5 @@
 import { t, lang } from './i18n.js';
+import { dateTime } from './format.js';
 import data from './notification-templates.json';
 
 // notification_l10n.dart: system notices are written by the server in
@@ -101,4 +102,10 @@ function apply(templates, english) {
 }
 
 export const noticeTitle = english => apply(TITLES, english);
-export const noticeContent = english => apply(CONTENTS, english);
+
+// The server writes the end of a restriction in UTC; shown in local time.
+const localRestrictionEnd = english => String(english || '').replace(
+  /(access has been restricted: )(\d{4}-\d\d-\d\d) (\d\d:\d\d)/,
+  (_, start, day, time) => start + dateTime(`${day}T${time}Z`),
+);
+export const noticeContent = english => apply(CONTENTS, localRestrictionEnd(english));

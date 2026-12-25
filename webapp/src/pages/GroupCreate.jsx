@@ -6,7 +6,8 @@ import { CloudPicker } from '../components/CloudPicker.jsx';
 import { RoomAvatar } from '../components/RoomAvatar.jsx';
 import { Icon } from '../icons.jsx';
 import { Field } from '../components/Field.jsx';
-import { restrictionMessage, goBack } from '../groups.js';
+import { goBack } from '../groups.js';
+import { restrictionMessage } from '../restrictions.js';
 
 // tea_rooms_page.dart CreateTeaRoomPage: picture, name (15), intro (200) and
 // how people join (directly, or after review), then Create. Item 204: the

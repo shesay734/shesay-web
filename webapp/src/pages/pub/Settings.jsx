@@ -3,6 +3,7 @@ import { t, lang } from '../../i18n.js';
 import { sb, uid } from '../../sb.js';
 import { currentUrl } from '../../media.js';
 import { toast } from '../../ui.js';
+import { restrictionMessage } from '../../restrictions.js';
 import { Field } from '../../components/Field.jsx';
 import { ToggleTile } from '../../components/Toggle.jsx';
 import { CloudPicker } from '../../components/CloudPicker.jsx';
@@ -15,7 +16,7 @@ import { Sheet } from '../../components/Sheet.jsx';
 // l10n: novel reportCollection imageCollection forum submitOnlySelf submitInvite submitAllReview submitDirectPublish
 const TYPES = [['novel', 'novel'], ['report_collection', 'reportCollection'], ['gallery', 'imageCollection'], ['forum', 'forum']];
 const SUBMIT = [['owner_only', 'submitOnlySelf'], ['invite_only', 'submitInvite'], ['all_review', 'submitAllReview'], ['all_direct', 'submitDirectPublish']];
-const fail = error => error?.message || t('opFailed');
+const fail = error => restrictionMessage(error) || error?.message || t('opFailed');
 // l10n: legalVersionChanged legalConsentError
 
 // AuthorTermsGate: the current Author Terms, asked for here only when a

@@ -11,7 +11,8 @@ import { CloudFilePicker } from '../components/CloudFilePicker.jsx';
 import { choose } from '../components/dialogs.jsx';
 import { Icon } from '../icons.jsx';
 import { openReport } from './Report.jsx';
-import { list, displayName, restrictionMessage } from '../groups.js';
+import { list, displayName } from '../groups.js';
+import { restrictionMessage } from '../restrictions.js';
 
 // tea_room_chat_page.dart: the group's chat. The newest 30 messages come
 // with my profile, my restrictions and the senders' profiles in one call
@@ -159,6 +160,7 @@ export default function GroupChat({ id }) {
   const paging = useRef({ oldest: null, more: true, busy: false });
   const scrollReady = useRef(false);
   const keepPosition = useRef(null);
+  const atBottom = useRef(true); // pictures get their height when they load: stay at the newest message
   const channel = useRef(null);
 
   const visibleToMe = m => m.review_failed !== true || String(m.sender_id) === me;
@@ -313,7 +315,10 @@ export default function GroupChat({ id }) {
     scrollTo(0, keep.y + document.documentElement.scrollHeight - keep.height);
   }, [messages]);
   useEffect(() => {
-    const onScroll = () => { if (scrollReady.current && scrollY <= 160) loadOlder(); };
+    const onScroll = () => {
+      atBottom.current = scrollY + innerHeight >= document.documentElement.scrollHeight - 40;
+      if (scrollReady.current && scrollY <= 160) loadOlder();
+    };
     addEventListener('scroll', onScroll, { passive: true });
     return () => removeEventListener('scroll', onScroll);
   }, [id]);
@@ -474,7 +479,7 @@ export default function GroupChat({ id }) {
       )}
       {status === 'unavailable' && <p class="empty">{t('roomUnavailable')}</p>}
       {status === 'ready' && (
-        <div class="chat-list">
+        <div class="chat-list" onLoadCapture={() => { if (atBottom.current) toBottom(); }}>
           {messages.map((m, i) => {
             const sender = String(m.sender_id || '');
             const first = !sender || String(messages[i - 1]?.sender_id || '') !== sender;

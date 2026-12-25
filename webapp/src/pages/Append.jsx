@@ -5,6 +5,7 @@ import { sb, uid } from '../sb.js';
 import { CloudPicker } from '../components/CloudPicker.jsx';
 import { CloudFilePicker } from '../components/CloudFilePicker.jsx';
 import { toast } from '../ui.js';
+import { restrictionMessage } from '../restrictions.js';
 
 // append_editor_page.dart: a follow-up to the author's own report. Save
 // keeps it in Drafts and stays here; Bring online lists it and starts the
@@ -54,8 +55,8 @@ export default function Append({ postId }) {
       if (publish) sb.functions.invoke('moderate-content', { body: { kind: 'text', update_id: id } }).catch(() => {});
       toast(t(publish ? 'updateSubmitted' : 'savedToDrafts'));
       if (publish) location.hash = `/post/${postId}`;
-    } catch (_) {
-      toast(t('saveFailed'));
+    } catch (error) {
+      toast(restrictionMessage(error) || t('saveFailed'));
     } finally {
       setBusy(false);
     }

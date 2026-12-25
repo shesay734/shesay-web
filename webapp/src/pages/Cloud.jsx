@@ -355,6 +355,7 @@ export default function Cloud() {
           <span class="cloud-row-name">{fileName(f)}</span>
           <span class="cloud-row-meta">{[formatBytes(f.size_bytes), day].filter(Boolean).join(' · ')}</span>
         </span>
+        {f.compliance === 'noncompliant' && <span class="violation-mark">!</span>}
         {/* Used somewhere: the app's purple check. */}
         {uniqueUsage(f.__usage).length > 0 && <span class="cloud-row-used"><Icon name="check" size={20} color="#bb69fb" /></span>}
         {managing && <span class={`pick${picked.has(f.id) ? ' on' : ''}`} />}
@@ -392,6 +393,7 @@ export default function Cloud() {
                   : f.kind === 'video'
                     ? <><video src={`${f.public_url}#t=0.1`} preload="metadata" muted playsInline /><span class="cloud-play" /></>
                     : <img src={thumbOf(f)} alt="" loading="lazy" draggable={false} onError={e => { if (e.currentTarget.src !== f.public_url) e.currentTarget.src = f.public_url; }} />}
+                {f.compliance === 'noncompliant' && <span class="violation-mark inside">!</span>}
                 {uniqueUsage(f.__usage).length > 0 && <span class="cloud-tile-used"><Icon name="check" size={22} color="#bb69fb" /></span>}
                 {managing && <span class={`pick${picked.has(f.id) ? ' on' : ''}`} />}
               </div>
