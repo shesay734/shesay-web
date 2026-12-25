@@ -16,6 +16,7 @@ function recordLabel(r) {
     case 'author_subscription': return t('subscribeAuthorWith', { target });
     case 'publication_subscription': return t('subscribePublicationWith', { target });
     case 'content_purchase': return t('purchaseContentWith', { target });
+    case 'cloud_storage': return `${t('cloudStorage')} · ${target}`;
     case 'recharge': return t('rechargeAction');
     case 'system_gift': case 'other': return t('reportCategoryOther');
     default: return t('walletTransactions');

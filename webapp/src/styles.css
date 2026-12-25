@@ -23,6 +23,7 @@ a { color: inherit; text-decoration: none; }
 .spinner.small { width: 20px; height: 20px; border-width: 2px; }
 @keyframes spin { to { transform: rotate(360deg); } }
 .empty { text-align: center; color: #666; font-size: 15px; padding: 120px 13px; margin: 0; }
+.profile-empty { padding-top: 30px; }
 .empty-inline { color: #666; font-size: 15px; margin: 0 0 30px; text-align: center; }
 .feed-end { display: flex; justify-content: center; padding: 14px 0 60px; min-height: 40px; }
 .link { color: var(--purple); font-size: 14px; }
@@ -471,6 +472,7 @@ span.metric { padding: 0; }
 
 /* Cloud Service */
 .cloud-quota { display: flex; align-items: center; gap: 10px; padding: 0 13px 20px; }
+.cloud-upgrade { flex: none; height: 35px; padding: 0 18px; border-radius: 18px; background: var(--purple); color: #fff; font-size: 14px; display: inline-flex; align-items: center; }
 .cloud-quota-main { flex: 1; min-width: 0; }
 .bar { height: 6px; border-radius: 3px; background: var(--line); overflow: hidden; }
 .bar i { display: block; height: 100%; background: var(--purple); }
@@ -511,6 +513,23 @@ span.metric { padding: 0; }
 .record-side .purple { color: var(--purple); }
 .topup-summary { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; margin: 0 13px 20px; padding: 14px; border-radius: 12px; background: #f6f0fd; }
 .topup-summary strong { color: var(--purple); font-size: 18px; }
+.upgrade-page { padding: 0 13px 40px; font-size: 14px; }
+.upgrade-page .page-title { padding-left: 0; padding-right: 0; }
+.upgrade-page p { margin: 13px 0 0; text-align: center; font-size: 13px; color: #666; }
+.upgrade-ring { position: relative; width: 220px; height: 220px; margin: 0 auto 30px; }
+.upgrade-ring circle { fill: none; stroke: #f0e1fe; stroke-width: 18; }
+.upgrade-ring .added { stroke: var(--purple); stroke-linecap: round; transition: stroke-dasharray .25s ease-out; }
+.upgrade-ring div { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; }
+.upgrade-ring .plus { font-size: 16px; font-weight: 600; color: var(--purple); }
+.upgrade-ring strong { font-size: 34px; font-weight: 800; line-height: 1.2; }
+.upgrade-ring .until { margin-top: 2px; font-size: 12px; color: #666; }
+.upgrade-steps { display: flex; align-items: center; justify-content: center; gap: 20px; }
+.upgrade-steps button { width: 46px; height: 46px; border-radius: 50%; background: #f0f2f5; color: #000; font-size: 24px; line-height: 1; }
+.upgrade-steps button:disabled { color: #bdbdbd; }
+.upgrade-steps input { width: 120px; padding: 7px 0; border: 0; border-bottom: 1px solid #e0e0e0; border-radius: 0; outline: none; background: transparent; text-align: center; font: inherit; font-size: 32px; font-weight: 800; }
+.upgrade-steps input:focus { border-bottom-color: rgba(0,0,0,.87); }
+.upgrade-page .sheet-confirm { width: 100%; height: 46px; margin-top: 30px; border-radius: 23px; font-size: 16px; }
+.upgrade-page .upgrade-balance { margin: 13px 0 0; text-align: center; font-size: 13px; color: #666; }
 .topup-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; padding: 0 13px; }
 .topup-tile { position: relative; display: flex; flex-direction: column; gap: 4px; padding: 14px; border-radius: 12px; border: 1.5px solid var(--line); text-align: left; }
 .topup-tile.on { border-color: var(--purple); }
@@ -545,7 +564,8 @@ span.metric { padding: 0; }
 .field-label { flex: none; max-width: calc(100% - 60px); padding-right: 6px; font-size: 14px; line-height: 1.4; color: #000; }
 .field-line input { flex: 1; min-width: 0; border: 0; outline: none; background: transparent; font: inherit; font-size: 14px; line-height: 1.4; padding: 12px 0; }
 .field-line input::placeholder { color: #9e9e9e; }
-.field-eye { flex: none; align-self: center; display: inline-flex; padding: 6px; border-radius: 50%; }
+/* The eye as seen stops 13px before the underline's end (its drawing stops .67px short of its box). */
+.field-eye { flex: none; align-self: center; display: inline-flex; padding: 6px; margin-right: 6.33px; border-radius: 50%; }
 .send-code-btn { flex: none; height: 35px; min-width: 64px; padding: 0 16px; border-radius: 18px; border: 1px solid #000; background: #fff; color: #000; font-size: 13px; display: inline-flex; align-items: center; justify-content: center; }
 .form-actions { display: flex; padding: 28px 13px 0; }
 .form-actions.end { justify-content: flex-end; }

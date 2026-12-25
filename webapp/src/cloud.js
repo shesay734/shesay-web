@@ -17,6 +17,12 @@ export const formatBytes = bytes => {
 };
 export const thumbOf = f => (THUMB_BUCKETS.has(f.bucket_id) && f.object_path ? `${MEDIA}/${f.bucket_id}/${thumbPath(f.object_path).split('/').map(encodeURIComponent).join('/')}` : f.public_url);
 
+// 2027-01-24, in the reader's own time.
+export const dayOf = value => {
+  const d = new Date(value);
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+};
+
 export async function loadCloud() {
   const { data, error } = await sb.rpc('get_cloud_storage');
   if (error) throw error;

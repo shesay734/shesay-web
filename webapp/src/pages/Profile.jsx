@@ -160,7 +160,7 @@ export default function Profile({ id }) {
         {TABS.map(([k, label]) => <button key={k} class={tab === k ? 'on' : ''} onClick={() => setTab(k)}>{t(label)}</button>)}
       </nav>
       {!list && <div class="page-loading"><span class="spinner" /></div>}
-      {list && list.rows.length === 0 && <p class="empty">{list.failed ? t('loadFailed') : t('noContent')}</p>}
+      {list && list.rows.length === 0 && <p class="empty profile-empty">{list.failed ? t('loadFailed') : t('noContent')}</p>}
       {list && list.rows.map((row, i) => (
         <div class={`feed-row${i === list.rows.length - 1 ? ' last' : ''}`} key={row.id}>
           {tab === 'publication' ? <PublicationRow row={row} /> : <PostCard post={{ ...row, author_nickname: p.nickname, author_avatar_url: p.avatar_url, author_role: p.role }} pinned={row.__profile_pinned} onMenu={id === uid ? () => setMenu(row) : undefined} />}

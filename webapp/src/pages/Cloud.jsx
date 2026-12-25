@@ -11,7 +11,7 @@ import { ToggleTile } from '../components/Toggle.jsx';
 import { ask, choose, form, sheet } from '../components/dialogs.jsx';
 import { matchesContentSearch } from '../search.js';
 import { uploadPicked } from '../components/cloudUpload.jsx';
-import { loadCloud, reorderFiles, createFolder, deleteItems, cloudError, isImage, fileName, formatBytes, thumbOf, PAID_BUCKET, MEDIA, token, share, signedUrl, moveItems, renameItem, FILE_ACCEPT } from '../cloud.js';
+import { loadCloud, reorderFiles, createFolder, deleteItems, cloudError, isImage, fileName, formatBytes, dayOf, thumbOf, PAID_BUCKET, MEDIA, token, share, signedUrl, moveItems, renameItem, FILE_ACCEPT } from '../cloud.js';
 
 // l10n: deleteImageFailed movedIntoGroup nameUpdated deleted
 // l10n: cloudFolderShared drafts cloudFolderImages cloudFolderVideos cloudFolderDocuments cloudFolderOther report daily novel publication
@@ -369,8 +369,9 @@ export default function Cloud() {
         <Avatar url={me?.avatar_url} size={40} />
         <div class="cloud-quota-main">
           <div class="bar"><i style={{ width: `${quota ? Math.min(100, used / quota * 100) : 0}%` }} /></div>
-          <div class="cloud-quota-text"><span>{formatBytes(used)} / {formatBytes(quota)}</span><span class="muted">{t('cloudFreePlan')}</span></div>
+          <div class="cloud-quota-text"><span>{formatBytes(used)} / {formatBytes(quota)}</span><span class="muted">{data?.expires_at ? t('cloudExpiresOn', { date: dayOf(data.expires_at) }) : t('cloudFreePlan')}</span></div>
         </div>
+        <a class="cloud-upgrade" href="#/cloud/upgrade">{t('cloudBuyMore')}</a>
       </div>
       <input ref={input} type="file" accept="image/png,image/jpeg,image/gif,image/webp,video/*" multiple hidden onChange={upload} />
       <input ref={fileInput} type="file" multiple accept={FILE_ACCEPT} hidden onChange={uploadFiles} />

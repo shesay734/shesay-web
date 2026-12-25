@@ -23,6 +23,7 @@ export const routes = [
   { re: /^\/privacy$/, load: () => import('./pages/Privacy.jsx') },
   { re: /^\/language$/, load: () => import('./pages/Language.jsx') },
   { re: /^\/cloud$/, load: () => import('./pages/Cloud.jsx') },
+  { re: /^\/cloud\/upgrade$/, load: () => import('./pages/CloudUpgrade.jsx') },
   { re: /^\/report\/([\w-]+)\/([\w-]+)$/, load: () => import('./pages/Report.jsx'), params: ['type', 'id'] },
   { re: /^\/post\/([\w-]+)\/append$/, load: () => import('./pages/Append.jsx'), params: ['postId'] },
   { re: /^\/dashboard(?:\/(earnings))?$/, load: () => import('./pages/Dashboard.jsx'), params: ['view'] },
