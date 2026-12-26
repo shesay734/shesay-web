@@ -36,7 +36,7 @@ async function decode(source, canvas) {
 async function confirmInvite(token) {
   let title = t('thisPublicationLabel'), owner = t('ownerInfoLoadFailed'), type = 'contributor';
   const { data, error } = await sb.rpc('get_publication_invite_preview', { invite_token: token });
-  if (error) { toast(t('inviteInfoLoadFailed')); return false; }
+  if (error) { toast(t(error.code === '22023' ? 'inviteExpired' : 'inviteInfoLoadFailed')); return false; }
   const bundle = data && typeof data === 'object' ? data : {};
   type = bundle.invite_type || type;
   const pub = bundle.publication && typeof bundle.publication === 'object' ? bundle.publication : bundle;

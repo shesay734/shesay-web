@@ -9,9 +9,9 @@ import { FabBar } from '../../components/FabBar.jsx';
 import { ask } from '../../components/dialogs.jsx';
 
 // publication_invite_list_page.dart: Invitations (or Managers with
-// ?admins=1): the invite QR code with its remaining time, Generate
-// submission invite, then who was invited; Manage → Delete / Cancel.
-// l10n: inviteList managerList submissionInviteQr adminInviteQr generateSubmissionInvite invitedStatus admin manage delete cancel
+// ?admins=1): the invite QR code with its remaining time, Refresh
+// (the only thing that replaces the code), then who was invited; Manage → Delete / Cancel.
+// l10n: inviteList managerList submissionInviteQr adminInviteQr refresh invitedStatus admin manage delete cancel
 // l10n: deleteInviteConfirm removedUserNote inviteQrFailed noPermissionManageMembers inviteExpiryInvalid operationFailedRetryLater removeMemberFailed durationDays durationHours user
 export default function Members({ id }) {
   const admins = hashQuery().get('admins') === '1';
@@ -28,10 +28,10 @@ export default function Members({ id }) {
     const { data, error } = await sb.rpc('list_publication_members', { target_publication_id: id });
     setRows(error ? [] : (data || []).filter(r => !admins || r.is_administrator === true));
   };
-  const issue = async kind => {
+  const issue = async (kind, renew = false) => {
     if (issuing) return;
     setIssuing(true);
-    const { data, error } = await sb.rpc('create_publication_invite', { target_publication_id: id, requested_type: kind });
+    const { data, error } = await sb.rpc('create_publication_invite', { target_publication_id: id, requested_type: kind, ...(renew && { renew: true }) });
     setIssuing(false);
     const row = Array.isArray(data) ? data[0] : null;
     if (error || !row) { toast(error ? inviteError(error) : t('inviteQrFailed')); return; }
@@ -71,7 +71,7 @@ export default function Members({ id }) {
         {qr ? <><span class="qr-box" dangerouslySetInnerHTML={{ __html: qr.svg }} /><span class="qr-note">{remaining()}</span></>
           : issuing ? <span class="qr-box"><span class="spinner" /></span> : null}
         <span class="qr-note">{t(qr?.type === 'administrator' ? 'adminInviteQr' : 'submissionInviteQr')}</span>
-        {!admins && <button class="outline-capsule" disabled={issuing} onClick={() => issue('contributor')}>{t('generateSubmissionInvite')}</button>}
+        <button class="outline-capsule" disabled={issuing} onClick={() => issue(type, true)}>{t('refresh')}</button>
       </div>
       <h2 class="members-head">{t('invitedStatus')}</h2>
       {!rows ? <div class="page-loading small"><span class="spinner" /></div> : rows.map(r => {

@@ -9,7 +9,7 @@ import { signedUrl } from '../../cloud.js';
 // publication_submission_review_page.dart (forum_submission_review_page.dart
 // for forums): what waits for approval, each with Decline / Approve.
 // l10n: publicationSubmissionReview postReview noPendingReviewContent noPendingReviewPosts untitledContent dailyPostLabel authorWithNickname anonymousUserLabel
-// l10n: imageLoadFailedRefresh declineAction joinRequestApprove contentApproved contentRejected postApproved postRejected reviewFailedRetry reviewContentLoadFailed
+// l10n: image imageLoadFailedRefresh declineAction joinRequestApprove contentApproved contentRejected postApproved postRejected reviewFailedRetry reviewContentLoadFailed
 export default function Review({ id }) {
   const forum = hashQuery().get('type') === 'forum';
   const [rows, setRows] = useState(null);
@@ -43,14 +43,14 @@ export default function Review({ id }) {
         : !rows.length ? <p class="empty">{t(forum ? 'noPendingReviewPosts' : 'noPendingReviewContent')}</p>
         : rows.map(row => (
           <div key={row.id} class="review-card">
-            <div class="review-title">{String(row.title || '').trim() || t(forum ? 'dailyPostLabel' : 'untitledContent')}</div>
+            <div class="review-title">{row._image ? t('image') : String(row.title || '').trim() || t(forum ? 'dailyPostLabel' : 'untitledContent')}</div>
             <div class="review-author">{t('authorWithNickname', { name: row.author_nickname || t('anonymousUserLabel') })}</div>
             {row._image
               ? (row._image.url ? <img class="review-image" src={row._image.url} alt="" /> : <p>{t('imageLoadFailedRefresh')}</p>)
               : <p class="review-text">{forum ? previewText(row.content || '') : row.content || ''}</p>}
             <div class="review-actions">
-              <button class="link" onClick={() => review(row, false)}>{t('declineAction')}</button>
-              <button class="pill-btn" onClick={() => review(row, true)}>{t('joinRequestApprove')}</button>
+              <button class="outline-capsule" onClick={() => review(row, false)}>{t('declineAction')}</button>
+              <button class="pill-btn black" onClick={() => review(row, true)}>{t('joinRequestApprove')}</button>
             </div>
           </div>
         ))}

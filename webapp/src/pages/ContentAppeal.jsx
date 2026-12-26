@@ -2,7 +2,7 @@ import { useEffect, useState } from 'preact/hooks';
 import { t } from '../i18n.js';
 import { sb, uid } from '../sb.js';
 import { toast } from '../ui.js';
-import { submitModerationAppeal, moderationAppealError } from '../appeals.js';
+import { submitModerationAppeal, moderationAppealError, appealExpiresAt, appealExpired } from '../appeals.js';
 
 // content_appeal_page.dart: the one appeal page for content, opened from a
 // notice of content that failed moderation or was found in violation after a
@@ -39,8 +39,8 @@ export default function ContentAppeal({ messageId }) {
   }, [contentId]);
   if (missing) return <p class="empty">{t('contentAppealUnavailable')}</p>;
   if (!message) return <div class="page-loading"><span class="spinner" /></div>;
-  const expiresAt = p.appeal_expires_at ? new Date(p.appeal_expires_at) : new Date(new Date(message.created_at).getTime() + 10 * 86400000);
-  const expired = !isNaN(expiresAt) && expiresAt <= new Date();
+  const expiresAt = appealExpiresAt(message);
+  const expired = appealExpired(message);
   const moderation = p.event !== 'report_violation';
   const partAppeal = Boolean(p.part_id);
   const quoted = stripImages(String((partAppeal ? p.quoted_content : null) ?? (target?.title || target?.content || p.quoted_content || p.content_title || '')));

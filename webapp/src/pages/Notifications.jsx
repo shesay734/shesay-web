@@ -6,7 +6,7 @@ import { Avatar } from '../components/Avatar.jsx';
 import { relativeTime } from '../format.js';
 import { noticeTitle, noticeContent } from '../notificationL10n.js';
 import { toast } from '../ui.js';
-import { submitModerationAppeal, moderationAppealError } from '../appeals.js';
+import { submitModerationAppeal, moderationAppealError, appealExpired } from '../appeals.js';
 
 // messages_page.dart: Alerts / Updates / Interactions. Alerts stack by title,
 // Updates by kind, Interactions by sender; opening a stack lists it.
@@ -74,7 +74,7 @@ function appealOf(m) {
   const moderation = p.event !== 'report_violation' && ('appealable' in p
     ? p.appealable === true
     : isContentAppeal || (m.action_type === 'edit_draft_post' && m.title === 'Review rejected'));
-  const needed = p.appeal_status == null && (moderation || (isContentAppeal && p.event === 'report_violation'));
+  const needed = p.appeal_status == null && !appealExpired(m) && (moderation || (isContentAppeal && p.event === 'report_violation'));
   return { isContentAppeal, moderation, needed, oneClick: moderation && p.one_click_appeal === true };
 }
 

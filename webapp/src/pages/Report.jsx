@@ -77,7 +77,8 @@ export default function Report({ type, id }) {
     if (category === 'copyright' && files.length) row.evidence_files = files;
     const { error } = await sb.from('report_appeals').insert(row);
     setBusy(false);
-    if (error) { toast(t('reportFailed')); return; }
+    // 23505: the person's earlier report on it is still waiting.
+    if (error) { toast(t(error.code === '23505' ? 'reportAlreadyPending' : 'reportFailed')); return; }
     toast(t('reportSubmitted'));
     history.back();
   };

@@ -13,3 +13,13 @@ export function moderationAppealError(error) {
   if (message.includes('appeal unavailable') || message.includes('appeal period has ended')) return t('contentAppealUnavailable');
   return t('contentAppealFailed');
 }
+
+// When the appeal of a notice closes: ten days after it, unless it says.
+export function appealExpiresAt(message) {
+  const at = message.action_payload?.appeal_expires_at;
+  return at ? new Date(at) : new Date(new Date(message.created_at).getTime() + 10 * 86400000);
+}
+
+export function appealExpired(message) {
+  return appealExpiresAt(message) <= new Date();
+}

@@ -201,7 +201,7 @@ export default function PubSettings({ id }) {
     if (error) { toast(t('splitStatusLoadFailed')); return; }
     const final = data?.has_other_publishers !== true;
     setAsk({
-      title: t('splitAction'), text: t(final ? 'splitClearsSourcesNote' : 'splitNote'),
+      title: t('splitAction'), text: t(!final ? 'splitNote' : pub.publication_type === 'novel' ? 'splitDelistsChaptersNote' : 'splitClearsSourcesNote'),
       run: async () => {
         setBusy(true);
         const { data: result, error: e } = await sb.rpc('dissolve_publication_by_author', { target_publication_id: id });
