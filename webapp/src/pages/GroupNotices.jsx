@@ -12,7 +12,8 @@ import { announcementHasText } from '../groups.js';
 // with its delete button; Publish asks for a title (60) and a body (500),
 // both needed.
 // l10n: teaRoomNotice noNoticeYet publish publishNotice title bodyLabel fillTitleOrContent create noticePublished publishFailedShort
-// l10n: delete deleteNoticesConfirm noticeDeleted deleteFailed ok
+// Each notice is public or for the group's members only.
+// l10n: delete deleteNoticesConfirm noticeDeleted deleteFailed ok noticePublic noticeMembersOnly updateFailed
 export default function GroupNotices({ id }) {
   const [rows, setRows] = useState(null);
   const load = async () => {
@@ -23,20 +24,26 @@ export default function GroupNotices({ id }) {
   useEffect(() => { load(); }, [id]);
 
   const publish = async () => {
-    let values = ['', ''];
+    let values = ['', '', 'public'];
     for (;;) {
       const input = await form({ title: t('publishNotice'), confirmLabel: t('create'), fields: [
         { label: t('title'), value: values[0], max: 60 },
         { label: t('bodyLabel'), value: values[1], max: 500 },
+        { value: values[2], options: [{ value: 'public', label: t('noticePublic') }, { value: 'members', label: t('noticeMembersOnly') }] },
       ] });
       if (!input) return;
       values = input;
       if (input[0] && input[1]) break;
       toast(t('fillTitleOrContent'));
     }
-    const { error } = await sb.from('tea_room_announcements').insert({ room_id: id, title: values[0], content: values[1] });
+    const { error } = await sb.from('tea_room_announcements').insert({ room_id: id, title: values[0], content: values[1], members_only: values[2] === 'members' });
     if (error) { toast(t('publishFailedShort')); return; }
     toast(t('noticePublished'));
+    load();
+  };
+  const setMembersOnly = async (a, membersOnly) => {
+    const { error } = await sb.from('tea_room_announcements').update({ members_only: membersOnly }).eq('id', a.id);
+    if (error) toast(t('updateFailed'));
     load();
   };
   const remove = async a => {
@@ -57,7 +64,15 @@ export default function GroupNotices({ id }) {
               <div class="group-notice-text">
                 {a.title && <strong>{a.title}</strong>}
                 <p>{a.content || ''}</p>
-                <span class="muted">{relativeTime(a.created_at)}</span>
+                <span class="group-notice-foot">
+                  <span class="muted">{relativeTime(a.created_at)}</span>
+                  <label class="title-select">
+                    <select value={a.members_only ? 'members' : 'public'} onChange={e => setMembersOnly(a, e.currentTarget.value === 'members')}>
+                      <option value="public">{t('noticePublic')}</option>
+                      <option value="members">{t('noticeMembersOnly')}</option>
+                    </select>
+                  </label>
+                </span>
               </div>
               <button class="icon-btn" aria-label={t('delete')} onClick={() => remove(a)}><Icon name="delete" size={20} color="#9e9e9e" /></button>
             </div>

@@ -30,13 +30,22 @@ export const choose = options => show(done => (
   <ActionSheet onClose={() => setTimeout(() => done(undefined))} options={options.map(o => o && { ...o, onClick: () => done(o.value) })} />
 ));
 
-// Underlined fields → their values (trimmed), or null.
+// Underlined fields → their values (trimmed), or null. A field with options
+// is a row of choices: [{ value, label }].
 function Form({ title, fields, confirmLabel, done }) {
   const [values, setValues] = useState(fields.map(f => f.value || ''));
   return (
     <Sheet title={title} confirmLabel={confirmLabel} onClose={() => done(null)} onConfirm={() => done(values.map(v => v.trim()))}>
       <div class="dialog-fields">
-        {fields.map((f, i) => (
+        {fields.map((f, i) => f.options ? (
+          <div key={i} class="option-line">
+            {f.options.map(o => (
+              <button key={o.value} type="button" class={`option-row${values[i] === o.value ? ' on' : ''}`} onClick={() => setValues(list => list.map((x, j) => (j === i ? o.value : x)))}>
+                <span class="round-box" /><span>{o.label}</span>
+              </button>
+            ))}
+          </div>
+        ) : (
           <Field key={i} label={f.label || ''} value={values[i]} placeholder={f.hint || ''} maxLength={f.max} inputMode={f.numeric ? 'numeric' : undefined}
             trailing={f.suffix ? <span class="field-suffix">{f.suffix}</span> : undefined} autoFocus={i === 0} onInput={v => setValues(list => list.map((x, j) => (j === i ? (f.numeric ? v.replace(/\D/g, '') : v) : x)))} />
         ))}
