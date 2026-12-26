@@ -58,15 +58,17 @@ export const hashQuery = () => new URLSearchParams((location.hash.split('?')[1])
 export const go = to => { location.hash = to; };
 
 export function useRoute() {
-  const [current, setCurrent] = useState(path());
+  // The whole address: what follows the ? can change on its own.
+  const [address, setAddress] = useState(location.hash);
   useEffect(() => {
-    const on = () => setCurrent(path());
+    const on = () => setAddress(location.hash);
     addEventListener('hashchange', on);
     return () => removeEventListener('hashchange', on);
   }, []);
+  const current = path();
   for (const r of routes) {
     const m = r.re.exec(current);
-    if (m) return { route: r, params: Object.fromEntries((r.params || []).map((p, i) => [p, m[i + 1] ? decodeURIComponent(m[i + 1]) : undefined])), path: current };
+    if (m) return { route: r, params: Object.fromEntries((r.params || []).map((p, i) => [p, m[i + 1] ? decodeURIComponent(m[i + 1]) : undefined])), path: current, address };
   }
-  return { route: routes[0], params: {}, path: '/' };
+  return { route: routes[0], params: {}, path: '/', address };
 }

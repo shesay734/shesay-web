@@ -9,7 +9,7 @@ import { signedUrl } from '../../cloud.js';
 // publication_submission_review_page.dart (forum_submission_review_page.dart
 // for forums): what waits for approval, each with Decline / Approve.
 // l10n: publicationSubmissionReview postReview noPendingReviewContent noPendingReviewPosts untitledContent dailyPostLabel authorWithNickname anonymousUserLabel
-// l10n: image imageLoadFailedRefresh declineAction joinRequestApprove contentApproved contentRejected postApproved postRejected reviewFailedRetry reviewContentLoadFailed
+// l10n: image webPaidContentNotice imageLoadFailedRefresh declineAction joinRequestApprove contentApproved contentRejected postApproved postRejected reviewFailedRetry reviewContentLoadFailed
 export default function Review({ id }) {
   const forum = hashQuery().get('type') === 'forum';
   const [rows, setRows] = useState(null);
@@ -23,7 +23,8 @@ export default function Review({ id }) {
       let image = null;
       if (!forum) {
         try { const c = JSON.parse(row.content || ''); if (c && c.kind === 'image') image = c; } catch (_) { /* text submission */ }
-        if (image) image.url = image.public_url || (image.bucket_id && image.object_path ? await signedUrl(image.bucket_id, image.object_path).catch(() => '') : '');
+        if (image) image.paid = image.bucket_id === 'paid-publication-media';
+        if (image && !image.paid) image.url = image.public_url || (image.bucket_id && image.object_path ? await signedUrl(image.bucket_id, image.object_path).catch(() => '') : '');
       }
       list.push({ ...row, _image: image });
     }
@@ -46,7 +47,7 @@ export default function Review({ id }) {
             <div class="review-title">{row._image ? t('image') : String(row.title || '').trim() || t(forum ? 'dailyPostLabel' : 'untitledContent')}</div>
             <div class="review-author">{t('authorWithNickname', { name: row.author_nickname || t('anonymousUserLabel') })}</div>
             {row._image
-              ? (row._image.url ? <img class="review-image" src={row._image.url} alt="" /> : <p>{t('imageLoadFailedRefresh')}</p>)
+              ? (row._image.url ? <img class="review-image" src={row._image.url} alt="" /> : <p>{t(row._image.paid ? 'webPaidContentNotice' : 'imageLoadFailedRefresh')}</p>)
               : <p class="review-text">{forum ? previewText(row.content || '') : row.content || ''}</p>}
             <div class="review-actions">
               <button class="outline-capsule" onClick={() => review(row, false)}>{t('declineAction')}</button>

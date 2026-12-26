@@ -18,21 +18,22 @@ export function reloadOnce() {
   const last = Number(sessionStorage.getItem(key) || 0);
   if (Date.now() - last > 30000) { sessionStorage.setItem(key, String(Date.now())); location.reload(); }
 }
-function Page({ route, params, path }) {
-  const [C, setC] = useState(() => cache.get(route) || null);
+function Page({ route, params, address }) {
+  const [, loaded] = useState(null);
   useEffect(() => {
     let live = true;
-    if (cache.get(route)) { setC(() => cache.get(route)); return; }
-    setC(null);
-    route.load().then(m => { cache.set(route, m.default); if (live) setC(() => m.default); }).catch(reloadOnce);
+    if (cache.get(route)) return;
+    route.load().then(m => { cache.set(route, m.default); if (live) loaded(route); }).catch(reloadOnce);
     return () => { live = false; };
   }, [route]);
-  return C ? <C key={path} {...params} /> : <div class="page-loading"><span class="spinner" /></div>;
+  // Read by route, so a page never runs with the next page's parameters.
+  const C = cache.get(route);
+  return C ? <C key={address} {...params} /> : <div class="page-loading"><span class="spinner" /></div>;
 }
 
 let homeScroll = 0;
 function App() {
-  const { route, params, path } = useRoute();
+  const { route, params, path, address } = useRoute();
   const atHome = !!route.home;
   const [tab, setTab] = useState('flow');
   const [drawer, setDrawer] = useState(null); // 'left' | 'right' | null (phones)
@@ -74,7 +75,7 @@ function App() {
         <TopBar tab={atHome ? tab : null} onTab={k => { setTab(k); homeScroll = 0; if (atHome) scrollTo(0, 0); else location.hash = '/'; }}
           onLeft={() => setDrawer('left')} onRight={() => setDrawer('right')} />
         <div class="home-layer" hidden={!atHome}><Home tab={tab} /></div>
-        {!atHome && <main class="page"><Page route={route} params={params} path={path} /></main>}
+        {!atHome && <main class="page"><Page route={route} params={params} address={address} /></main>}
       </div>
       <aside class={`side side-right${drawer === 'right' ? ' open' : ''}`} {...swipe('right')}><RightNav path={path} onNavigate={close} /></aside>
       <div class={`drawer-backdrop${drawer ? ' show' : ''}`} onClick={close} aria-hidden="true" />

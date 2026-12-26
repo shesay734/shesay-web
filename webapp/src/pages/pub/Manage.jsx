@@ -100,6 +100,7 @@ export default function PubManage({ id }) {
     const { data: rows, error } = await sb.from('user_media').update({ publication_id: id }).eq('owner_id', uid).in('public_url', [...new Set(urls)]).select('id');
     setBusy(false);
     if (error || !rows?.length) { toast(t('selectedImagesUnavailable')); return; }
+    if (!canManage && pub.submission_mode === 'all_review') toast(t('submittedReview'));
     load();
   };
   const reload = async () => { setPicked(new Set()); setSelecting(false); await load(); };

@@ -26,7 +26,21 @@ export const dayOf = value => {
 export async function loadCloud() {
   const { data, error } = await sb.rpc('get_cloud_storage');
   if (error) throw error;
-  return data;
+  if (!(await releaseFreedImages(data))) return data;
+  const { data: fresh } = await sb.rpc('get_cloud_storage');
+  return fresh || data;
+}
+
+// _releaseFreedImages: the last split of a gallery clears its prices, but its
+// paid images are still in private storage, where nothing can use them.
+async function releaseFreedImages(data) {
+  let moved = false;
+  for (const f of data?.files || []) {
+    if (f.bucket_id !== PAID_BUCKET || f.is_paid !== false || f.publication_id != null || f.owner_id !== uid()) continue;
+    const { data: done } = await sb.functions.invoke('prepare-media-paid-state', { body: { media_id: f.id, should_be_paid: false } });
+    moved = moved || done?.prepared === true;
+  }
+  return moved;
 }
 
 export async function token() {
