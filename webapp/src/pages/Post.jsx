@@ -61,7 +61,7 @@ function Body({ content, original, onHeadings }) {
   useEffect(() => {
     const root = ref.current;
     if (!root) return;
-    root.querySelectorAll('img.body-image').forEach(img => img.addEventListener('error', () => img.remove()));
+    root.querySelectorAll('img.body-image').forEach(img => globalThis.SheSayPictures.keep(img, () => img.remove()));
     if (original && original !== content) {
       root.querySelectorAll('a.md-hashtag').forEach(a => {
         const [tag] = hashtagsIn(a.textContent);

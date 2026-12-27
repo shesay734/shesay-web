@@ -3,6 +3,10 @@
 // footnotes, highlights, callouts, custom panels, Cloud links.
 import { marked } from 'marked';
 import DOMPurify from 'dompurify';
+import '../../markdown-rules.js';
+import '../../post-pictures.js';
+
+globalThis.SheSayMarkdown.install(marked);
 
 const escapeHtml = value => { const node = document.createElement('div'); node.textContent = value ?? ''; return node.innerHTML; };
 const isVideoUrl = url => /\.(mp4|m4v|mov|webm)(\?|#|$)/i.test(url);
@@ -11,8 +15,6 @@ const mediaNode = (url, { controls = false, fit = 'cover' } = {}) => {
   node.setAttribute('src', url);
   node.className = 'gallery-media';
   node.style.objectFit = fit;
-  // Not visible to visitors (in review / failed): left out.
-  node.addEventListener('error', () => node.closest('.gallery-tile, .gallery-swipe-page')?.remove());
   if (node.tagName === 'VIDEO') {
     node.setAttribute('playsinline', '');
     node.setAttribute('preload', 'metadata');
@@ -27,6 +29,7 @@ const mediaNode = (url, { controls = false, fit = 'cover' } = {}) => {
     node.loading = 'lazy';
     node.alt = '';
   }
+  globalThis.SheSayPictures.keep(node, () => node.closest('.gallery-tile, .gallery-swipe-page')?.remove());
   return node;
 };
 const tile = (url, onTap, more = 0) => {
@@ -157,11 +160,6 @@ const renderFootnotes = source => {
   for (const id of ordered) tail.push(`${superscriptNumber(numbers.get(id))} ${defs.get(id).join(' ').trim()}`, '');
   return [...body, '', '---', ...tail].join('\n').trimEnd();
 };
-const HIGHLIGHT_CLASSES = {
-  '🔴': 'md-mark-red', '🟠': 'md-mark-orange', '🟢': 'md-mark-green',
-  '🔵': 'md-mark-blue', '🟣': 'md-mark-purple', '🟤': 'md-mark-brown',
-  '⚪': 'md-mark-white', '⚫': 'md-mark-black',
-};
 const CALLOUT_GROUPS = {
   tip: 'tip', success: 'tip', check: 'tip', done: 'tip',
   important: 'important', example: 'important',
@@ -170,7 +168,6 @@ const CALLOUT_GROUPS = {
 };
 const tagHref = tag => `#/tag/${encodeURIComponent(tag)}`;
 const enhanceInlineTextNodes = root => {
-  const highlightRe = /==(?:(🔴|🟠|🟡|🟢|🔵|🟣|🟤|⚪|⚫)[ \t]*)?(?=[^\s=])(.+?)(?<=[^\s=])==/gu;
   const hashtagRe = /(?<![A-Za-z0-9_#＃&/\\])[#＃]([\p{L}\p{N}\p{M}_]+(?:-[\p{L}\p{N}\p{M}_]+)*)/gu;
   const allDigitsRe = /^[0-9_\-]+$/;
   const applyPattern = (regex, buildNode, shouldSkipMatch) => {
@@ -178,7 +175,7 @@ const enhanceInlineTextNodes = root => {
     const nodes = [];
     for (let n = walker.nextNode(); n; n = walker.nextNode()) {
       const p = n.parentElement;
-      if (!p || p.closest('code,pre,a,script,style,mark')) continue;
+      if (!p || p.closest('code,pre,a,script,style')) continue;
       nodes.push(n);
     }
     for (const node of nodes) {
@@ -198,12 +195,6 @@ const enhanceInlineTextNodes = root => {
       node.replaceWith(frag);
     }
   };
-  applyPattern(highlightRe, m => {
-    const mark = document.createElement('mark');
-    mark.className = HIGHLIGHT_CLASSES[m[1]] ? `md-mark ${HIGHLIGHT_CLASSES[m[1]]}` : 'md-mark';
-    mark.textContent = m[2];
-    return mark;
-  });
   applyPattern(hashtagRe, m => {
     // Opens the posts that use the tag (pages/TagPosts.jsx).
     const link = document.createElement('a');
@@ -290,7 +281,7 @@ const renderMarkdownChunk = (chunk, depth = 0) => {
   const listItem = /^\s{0,3}([-*+]|\d{1,9}[.)])\s/;
   const out = [];
   let fence = false, blanks = 0, afterList = false;
-  for (const line of lines) {
+  for (let line of lines) {
     const isFence = fenceRe.test(line);
     if (!fence && line.trim() === '') { blanks++; continue; }
     if (blanks > 0) {
@@ -310,6 +301,7 @@ const renderMarkdownChunk = (chunk, depth = 0) => {
       blanks = 0; afterList = false;
     }
     if (!fence) {
+      if (!afterList) line = SheSayMarkdown.indented(line);
       // Text is never turned into a heading by a line under it: `---`
       // is a rule, `===` / `-` / `--` stay plain text (as in the app).
       const above = out.length && out[out.length - 1].trim() !== '';
@@ -412,59 +404,59 @@ const quoteElement = encoded => {
   card.appendChild(title);
   return card;
 };
+const htmlNodes = html => {
+  const template = document.createElement('template');
+  template.innerHTML = html;
+  return template.content;
+};
+// post_format.dart splitAtBlocks: cuts a text at every block (`block` gives
+// its node, `other` the HTML of the text between). Each part is laid out on
+// its own and would lose the line breaks next to a block: as in the editor,
+// every one between text and a block is an empty line; between two blocks the
+// first one only ends the line.
+const splitAtBlocks = (text, re, block, other) => {
+  const root = document.createElement('div');
+  const addEmptyLines = (breaks, less = 0) => {
+    const count = breaks.split('\n').length - 1 - less;
+    if (count > 0) root.appendChild(htmlNodes(`<p>${Array(count).fill('&nbsp;').join('<br>')}</p>`));
+  };
+  const addText = (part, afterBlock, last) => {
+    if (!part.trim()) {
+      if (afterBlock && !last) addEmptyLines(part, 1);
+      return;
+    }
+    const lead = afterBlock ? /^(?:[^\S\n]*\n)*/.exec(part)[0] : '';
+    const trail = last ? '' : /(?:\n[^\S\n]*)*$/.exec(part)[0];
+    addEmptyLines(lead);
+    root.appendChild(htmlNodes(other(part.slice(lead.length, part.length - trail.length))));
+    addEmptyLines(trail);
+  };
+  let at = 0;
+  for (const m of text.matchAll(re)) {
+    addText(text.slice(at, m.index), at > 0, false);
+    root.appendChild(block(m));
+    at = m.index + m[0].length;
+  }
+  addText(text.slice(at), at > 0, true);
+  return root.childNodes.length ? root.innerHTML : other(text);
+};
 const bodyHtml = (value, depth = 0) => {
   const normalized = String(value ?? '').replace(/\r\n?/g, '\n');
   const withFootnotes = depth === 0 ? renderFootnotes(normalized) : normalized;
   if (depth > 0 || !POST_QUOTE_RE.test(withFootnotes)) return styledBody(withFootnotes, depth);
   POST_QUOTE_RE.lastIndex = 0;
-  const root = document.createElement('div');
-  let at = 0;
-  const add = text => {
-    if (!text.trim()) return;
-    const span = document.createElement('div');
-    span.innerHTML = styledBody(text, depth);
-    while (span.firstChild) root.appendChild(span.firstChild);
-  };
-  for (const m of withFootnotes.matchAll(POST_QUOTE_RE)) {
-    add(withFootnotes.slice(at, m.index));
-    root.appendChild(quoteElement(m[1]));
-    at = m.index + m[0].length;
-  }
-  add(withFootnotes.slice(at));
-  return root.innerHTML;
+  return splitAtBlocks(withFootnotes, POST_QUOTE_RE, m => quoteElement(m[1]), text => styledBody(text, depth));
 };
 const styledBody = (withFootnotes, depth = 0) => {
   // Split swipe/collage gallery blocks first, mirroring styledImageBody in
   // the app so galleries keep their exact 8px margin without adding blank
   // lines from surrounding markers.
   const galleryRe = /<!--images:(swipe|collage)-->\s*((?:(?:!\[[^\]]*\]\([^)\s]+\)|<!--video:[^>\s]+-->)\s*)+)<!--\/images-->/g;
-  const root = document.createElement('div');
-  let at = 0;
-  for (const m of withFootnotes.matchAll(galleryRe)) {
-    const before = withFootnotes.slice(at, m.index);
-    if (before.trim()) {
-      const span = document.createElement('div');
-      span.innerHTML = renderMarkdownChunk(before, depth);
-      while (span.firstChild) root.appendChild(span.firstChild);
-    }
+  return splitAtBlocks(withFootnotes, galleryRe, m => {
     const urls = [...m[2].matchAll(/!\[[^\]]*\]\(([^)\s]+)\)|<!--video:([^>\s]+)-->/g)]
       .map(x => x[1] || x[2]).filter(url => /^https:\/\//i.test(url));
-    if (urls.length >= 2) {
-      root.appendChild(galleryElement({ layout: m[1], urls }));
-    } else if (m[2].trim()) {
-      const span = document.createElement('div');
-      span.innerHTML = renderMarkdownChunk(m[2], depth);
-      while (span.firstChild) root.appendChild(span.firstChild);
-    }
-    at = m.index + m[0].length;
-  }
-  const rest = withFootnotes.slice(at);
-  if (rest.trim() || !root.childNodes.length) {
-    const span = document.createElement('div');
-    span.innerHTML = renderMarkdownChunk(rest, depth);
-    while (span.firstChild) root.appendChild(span.firstChild);
-  }
-  return root.innerHTML;
+    return urls.length >= 2 ? galleryElement({ layout: m[1], urls }) : htmlNodes(renderMarkdownChunk(m[2], depth));
+  }, text => renderMarkdownChunk(text, depth));
 };
 
 export { bodyHtml, layoutGallery, tagHref };

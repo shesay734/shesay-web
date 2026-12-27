@@ -7,7 +7,7 @@
   <meta name="theme-color" content="#111111">
   <title>SheSay post</title>
   <link rel="stylesheet" href="site.css?v=20261218f">
-  <link rel="stylesheet" href="share.css?v=20261223a">
+  <link rel="stylesheet" href="share.css?v=20261227a">
 </head>
 <body class="share-page share-post">
   <main class="share-shell">
@@ -28,11 +28,14 @@
   </main>
   <script src="vendor/supabase-js-2.120.0.js"></script>
   <script src="vendor/marked-12.0.2.min.js"></script>
+  <script src="markdown-rules.js?v=20261227a"></script>
+  <script src="post-pictures.js?v=20261227a"></script>
   <script src="vendor/purify-3.1.6.min.js"></script>
   <script src="i18n.js"></script>
   <script src="site.js"></script>
   <script src="open-app.js"></script>
   <script>
+    if (window.marked) SheSayMarkdown.install(marked);
     const id = new URLSearchParams(location.search).get('id');
     const el = document.getElementById('post');
     const notice = document.getElementById('notice');
@@ -54,8 +57,6 @@
       node.setAttribute('src', url);
       node.className = 'gallery-media';
       node.style.objectFit = fit;
-      // Not visible to visitors (in review / failed): left out.
-      node.addEventListener('error', () => node.closest('.gallery-tile, .gallery-swipe-page')?.remove());
       if (node.tagName === 'VIDEO') {
         node.setAttribute('playsinline', '');
         node.setAttribute('preload', 'metadata');
@@ -70,6 +71,7 @@
         node.loading = 'lazy';
         node.alt = '';
       }
+      SheSayPictures.keep(node, () => node.closest('.gallery-tile, .gallery-swipe-page')?.remove());
       return node;
     };
     const tile = (url, onTap, more = 0) => {
@@ -200,11 +202,6 @@
       for (const id of ordered) tail.push(`${superscriptNumber(numbers.get(id))} ${defs.get(id).join(' ').trim()}`, '');
       return [...body, '', '---', ...tail].join('\n').trimEnd();
     };
-    const HIGHLIGHT_CLASSES = {
-      '🔴': 'md-mark-red', '🟠': 'md-mark-orange', '🟢': 'md-mark-green',
-      '🔵': 'md-mark-blue', '🟣': 'md-mark-purple', '🟤': 'md-mark-brown',
-      '⚪': 'md-mark-white', '⚫': 'md-mark-black',
-    };
     const CALLOUT_GROUPS = {
       tip: 'tip', success: 'tip', check: 'tip', done: 'tip',
       important: 'important', example: 'important',
@@ -212,7 +209,6 @@
       caution: 'caution', danger: 'caution', error: 'caution', bug: 'caution',
     };
     const enhanceInlineTextNodes = root => {
-      const highlightRe = /==(?:(🔴|🟠|🟡|🟢|🔵|🟣|🟤|⚪|⚫)[ \t]*)?(?=[^\s=])(.+?)(?<=[^\s=])==/gu;
       const hashtagRe = /(?<![A-Za-z0-9_#＃&/\\])[#＃]([\p{L}\p{N}\p{M}_]+(?:-[\p{L}\p{N}\p{M}_]+)*)/gu;
       const allDigitsRe = /^[0-9_\-]+$/;
       const applyPattern = (regex, buildNode, shouldSkipMatch) => {
@@ -220,7 +216,7 @@
         const nodes = [];
         for (let n = walker.nextNode(); n; n = walker.nextNode()) {
           const p = n.parentElement;
-          if (!p || p.closest('code,pre,a,script,style,mark')) continue;
+          if (!p || p.closest('code,pre,a,script,style')) continue;
           nodes.push(n);
         }
         for (const node of nodes) {
@@ -240,12 +236,6 @@
           node.replaceWith(frag);
         }
       };
-      applyPattern(highlightRe, m => {
-        const mark = document.createElement('mark');
-        mark.className = HIGHLIGHT_CLASSES[m[1]] ? `md-mark ${HIGHLIGHT_CLASSES[m[1]]}` : 'md-mark';
-        mark.textContent = m[2];
-        return mark;
-      });
       applyPattern(hashtagRe, m => {
         // Opens the posts that use the tag in the web app.
         const link = document.createElement('a');
@@ -332,7 +322,7 @@
       const listItem = /^\s{0,3}([-*+]|\d{1,9}[.)])\s/;
       const out = [];
       let fence = false, blanks = 0, afterList = false;
-      for (const line of lines) {
+      for (let line of lines) {
         const isFence = fenceRe.test(line);
         if (!fence && line.trim() === '') { blanks++; continue; }
         if (blanks > 0) {
@@ -352,6 +342,7 @@
           blanks = 0; afterList = false;
         }
         if (!fence) {
+          if (!afterList) line = SheSayMarkdown.indented(line);
           // Text is never turned into a heading by a line under it: `---`
           // is a rule, `===` / `-` / `--` stay plain text (as in the app).
           const above = out.length && out[out.length - 1].trim() !== '';
@@ -517,12 +508,7 @@
       }
       el.innerHTML = html;
       el.querySelectorAll('.gallery').forEach(layoutGallery);
-      // Item 240: a picture visitors may not see (failed or still in review)
-      // is left out instead of showing as a broken image.
-      el.querySelectorAll('img.body-image').forEach(img => {
-        if (img.complete && img.naturalWidth === 0 && img.currentSrc) img.remove();
-        else img.addEventListener('error', () => img.remove());
-      });
+      el.querySelectorAll('img.body-image').forEach(img => SheSayPictures.keep(img, () => img.remove()));
       // Items 240/251: a failed picture or file link is shown to its owner
       // only, with the red mark; others (and anything still in review that
       // is not theirs) don't see it.
