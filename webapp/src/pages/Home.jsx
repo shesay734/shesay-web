@@ -93,7 +93,7 @@ function FlowList({ filters, search, tag, header }) {
       {header}
       {items.map((item, i) => item.allHeader
         ? <div key="all" class="feed-all">{!item.empty && <p class="empty-inline">{t('noMoreNewContent')}</p>}<strong>{t('feedAll')}</strong></div>
-        : <div key={item.post.id} class={`feed-row${items[i + 1]?.allHeader || i === items.length - 1 ? ' last' : ''}`} data-id={item.post.id} data-rec={item.all ? '0' : '1'}><PostCard post={item.post} /></div>)}
+        : <div key={item.post.id} class={`feed-row${items[i + 1]?.allHeader || i === items.length - 1 ? ' last' : ''}`} data-id={item.post.id} data-rec={item.all ? '0' : '1'}><PostCard post={item.post} latestTime /></div>)}
       <div ref={sentinel} class="feed-end">
         {state === 'idle' && <span class="spinner small" />}
         {state === 'failed' && <button class="link" onClick={() => { setState('idle'); more(); }}>{t('loadFailed')}</button>}

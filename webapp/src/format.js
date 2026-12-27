@@ -1,4 +1,5 @@
 import { t } from './i18n.js';
+import '../../markdown-rules.js';
 
 // Same wording and cut-offs as the app (services/post_format.dart).
 export function relativeTime(raw) {
@@ -13,6 +14,14 @@ export function relativeTime(raw) {
   if (days < 30) return t('daysAgo', { count: days });
   if (days < 365) return t('monthsAgo', { count: Math.floor(days / 30) });
   return t('yearsAgo', { count: Math.floor(days / 365) });
+}
+
+// When a post last changed for its readers: its publication, newest
+// follow-up or newest published modification, whichever is latest.
+export function postLatestTime(post) {
+  return [post.published_at || post.created_at, post.last_follow_up_at, post.last_modified_at]
+    .filter(raw => !Number.isNaN(Date.parse(raw || '')))
+    .sort((a, b) => Date.parse(b) - Date.parse(a))[0];
 }
 
 export function compactCount(value) {
@@ -41,11 +50,12 @@ export function previewText(content) {
     .replace(/\r\n?/g, '\n')
     .replace(MD_IMAGE, '').replace(POST_QUOTE, '').replace(HTML_COMMENT, '')
     .replace(POST_LINK, '').replace(BARE_IMAGE, '')
-    .replace(/\[([^\]]*)\]\([^)]*\)/g, '$1')
-    .replace(/^\s{0,3}#{1,6}\s+/gm, '')
+    .replace(/^[ \t]{0,3}#{1,6}[ \t]+(.*?)(?:[ \t]+#+)?[ \t]*$/gm, '$1')
     .replace(/^\s{0,3}>\s?/gm, '')
     .replace(/^\s{0,3}%{2,}\s*|%{2,}\s*$/gm, '')
-    .replace(/\*\*|__|~~|==(?:[🔴🟠🟡🟢🔵🟣🟤⚪⚫]\s*)?|`/gu, '')
+    .replace(/^[ \t]{0,3}([-*_])(?:[ \t]*\1){2,}[ \t]*$\n?/gm, '')
+    .replace(/^(\s*)[-*+][ \t]+(?=\S)/gm, '$1• ')
+    .replace(/^.+$/gm, line => SheSayMarkdown.plain(line))
     .replace(/\n{3,}/g, '\n\n')
     .trim();
 }

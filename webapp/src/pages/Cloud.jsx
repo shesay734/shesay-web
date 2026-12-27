@@ -1,3 +1,4 @@
+import '../../../markdown-rules.js';
 import { useEffect, useRef, useState } from 'preact/hooks';
 import { t } from '../i18n.js';
 import { Icon } from '../icons.jsx';
@@ -9,6 +10,7 @@ import { toast } from '../ui.js';
 import { FabBar } from '../components/FabBar.jsx';
 import { ToggleTile } from '../components/Toggle.jsx';
 import { ask, choose, form, sheet } from '../components/dialogs.jsx';
+import { connectFolder } from '../components/cloudConnection.jsx';
 import { matchesContentSearch } from '../search.js';
 import { uploadPicked } from '../components/cloudUpload.jsx';
 import { loadCloud, reorderFiles, createFolder, deleteItems, cloudError, isImage, fileName, formatBytes, dayOf, thumbOf, PAID_BUCKET, MEDIA, token, share, signedUrl, moveItems, renameItem, FILE_ACCEPT } from '../cloud.js';
@@ -132,7 +134,7 @@ const plainUsageTitle = text => String(text || '')
   .replace(/https?:\/\/\S+/g, '')
   .replace(/<[^>]+>/g, '')
   .replace(/^\s{0,3}(#{1,6}|>|[-*+]|\d+\.)\s+/gm, '')
-  .replace(/(\*\*|__|~~|\*|`)/g, '')
+  .replace(/^.+$/gm, line => SheSayMarkdown.plain(line))
   .replace(/(^|\s)#{1,6}(?=\s|$)/g, ' ')
   .replace(/\s+/g, ' ').trim();
 // cloudFileViewable without .docx, which a browser can't show; paid files
@@ -327,12 +329,18 @@ export default function Cloud() {
       { label: t('renameAction'), value: 'rename', disabled: !renameTarget() },
       { label: t('downloadToDevice'), value: 'download', disabled: !pickedFiles.some(f => f.bucket_id !== PAID_BUCKET) },
       { label: t('cloudShareFiles'), value: 'share' },
+      { label: t('cloudConnectApps'), value: 'connect', disabled: renameTarget()?.kind !== 'folder' },
       { label: t('permanentlyDelete'), value: 'delete', danger: true },
     ]);
     if (action === 'move') moveSelected();
     else if (action === 'rename') renameSelected();
     else if (action === 'download') downloadSelected();
     else if (action === 'share') shareSelected();
+    else if (action === 'connect') {
+      const { id } = renameTarget();
+      setPicked(new Set()); setManaging(false);
+      connectFolder(id);
+    }
     else if (action === 'delete') deleteSelected();
   };
   const inDrafts = path.some(f => f.system_key === 'drafts');

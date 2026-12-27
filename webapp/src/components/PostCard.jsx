@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'preact/hooks';
 import { t } from '../i18n.js';
-import { relativeTime, compactCount, previewText, listImageUrls, isCompleted } from '../format.js';
+import { postLatestTime, relativeTime, compactCount, previewText, listImageUrls, isCompleted } from '../format.js';
 import { Avatar } from './Avatar.jsx';
 import { MediaGrid } from './MediaGrid.jsx';
 import { Icon } from '../icons.jsx';
@@ -77,7 +77,7 @@ function useRowTranslation(post, preview, followUpText) {
 
 // ui_post_list_items.dart: AppReportPostListItem / AppDailyPostListItem.
 // `onMenu`: long press (or right click), on the author's own profile.
-export function PostCard({ post: initial, pinned = false, onMenu }) {
+export function PostCard({ post: initial, pinned = false, latestTime = false, onMenu }) {
   const [post, setPost] = useState(initial);
   useEffect(() => onPostPatch((id, patch) => { if (id === String(initial.id)) setPost(p => ({ ...p, ...patch })); }), [initial.id]);
   const daily = post.post_type === 'daily';
@@ -102,7 +102,7 @@ export function PostCard({ post: initial, pinned = false, onMenu }) {
         <div class="card-who">
           <span class="card-name" onClick={author}>{post.author_nickname || t('anonymousAuthor')}</span>
           <span class="card-meta">
-            {relativeTime(post.created_at)}
+            {relativeTime(latestTime ? postLatestTime(post) : post.created_at)}
             {!daily && <span class={`card-status${done ? ' done' : ''}`}>{done ? t('finished') : t('unfinished')}</span>}
             {tr.foreign && <button class="card-translate" onClick={tr.toggle}>{tr.busy ? <span class="spinner small" /> : t(tr.original ? 'showTranslation' : 'showOriginal')}</button>}
           </span>

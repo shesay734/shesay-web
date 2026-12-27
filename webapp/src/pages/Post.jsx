@@ -546,7 +546,7 @@ export default function Post({ id }) {
       <article class={`post${isDaily ? ' daily' : ''}`}>
         {isDaily && authorRow}
         <TranslatedBody content={content} Body={Body} onHeadings={collect('main')}
-          between={<>{metrics}{tocOpen && headings.length > 0 && <TocList headings={headings} />}</>}
+          between={<>{metrics}{headings.length > 0 && <TocList headings={headings} open={tocOpen} />}</>}
           title={!isDaily ? (post.title || shared?.title || '') : ''}
           Title={!isDaily ? (({ text }) => <h1 class="post-title">{text || t('noTitle')}</h1>) : null} />
         {locked && <div class="locked-note">{t('webPaidContentNotice')}</div>}

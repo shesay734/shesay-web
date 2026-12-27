@@ -226,6 +226,16 @@ export async function share(fileIds = [], folderIds = []) {
   if (error) throw error;
   return data;
 }
+// The folder's connection for other software (WebDAV); the key only comes
+// with the answer that made it.
+const connectionCall = async (name, args) => {
+  const { data, error } = await sb.rpc(name, args);
+  if (error) throw error;
+  return data;
+};
+export const getConnection = folderId => connectionCall('get_cloud_connection', { p_folder_id: folderId });
+export const saveConnection = (folderId, canWrite, newKey = false) => connectionCall('save_cloud_connection', { p_folder_id: folderId, p_can_write: canWrite, p_new_key: newKey });
+export const deleteConnection = folderId => connectionCall('delete_cloud_connection', { p_folder_id: folderId });
 export const shareMarkdown = (tok, name, folder) => `[${folder ? '📁' : '🔗'} ${String(name || '').replace(/[[\]\n]/g, ' ').trim()}](https://shesayllc.com/file.html?s=${tok})`;
 
 // MediaStorage.createSignedUrls: a time-limited link to a private file.

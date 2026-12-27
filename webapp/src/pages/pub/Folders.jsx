@@ -2,11 +2,12 @@ import { useState } from 'preact/hooks';
 import { t } from '../../i18n.js';
 import { credits } from '../../ui.js';
 import { Icon } from '../../icons.jsx';
+import { previewText } from '../../format.js';
 
 // ReaderFolderDirectory / ReaderFolderPreview / ReaderOpenFolderHeader: the
 // folder tree (nested folders indented 16px), report collections also show
 // each folder's three latest titles. Capped at half the window with Expand.
-const label = post => String(post.title || '').trim() || String(post.content || '').replace(/!\[[^\]]*\]\([^)]*\)/g, ' ').replace(/<!--[^>]*-->/g, ' ').replace(/\s+/g, ' ').trim();
+const label = post => String(post.title || '').trim() || previewText(post.content).replace(/\s+/g, ' ').trim();
 
 export function FolderDirectory({ folders, all, latestOf, timeOf, onOpen, onOpenPost, reportReader }) {
   const [expanded, setExpanded] = useState(false);

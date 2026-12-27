@@ -3,6 +3,7 @@ import { t } from '../i18n.js';
 import { sb, uid } from '../sb.js';
 import { put, token } from '../cloud.js';
 import { mediaView } from '../media.js';
+import { previewText } from '../format.js';
 import { toast } from '../ui.js';
 
 // report_page.dart: one page for every kind of report. The item's words
@@ -21,10 +22,12 @@ export function openReport(type, id, title) {
   location.hash = `/report/${type}/${id}`;
 }
 
-function Preview({ value }) {
+function Preview({ value, type }) {
   const image = /!\[[^\]]*\]\(([^)\s]+)\)/g;
   const media = [...value.matchAll(/!\[[^\]]*\]\(([^)\s]+)\)|<!--video:([^>\s]+)-->/g)].map(m => ({ url: m[1] || m[2], video: !m[1] })).filter(m => mediaView(m.url) !== 'hidden');
-  const words = value.replace(image, ' ').replace(/<!--video:[^>\s]+-->/g, ' ').replace(/\s+/g, ' ').trim();
+  const typed = value.replace(image, ' ').replace(/<!--video:[^>\s]+-->/g, ' ');
+  // Written with Markdown: the words without the marks.
+  const words = (['post', 'novel'].includes(type) ? previewText(typed) : typed).replace(/\s+/g, ' ').trim();
   return (
     <div class="report-preview">
       {words && <div class="report-words">{words}</div>}
@@ -86,7 +89,7 @@ export default function Report({ type, id }) {
   return (
     <div class="report-page">
       <h1 class="page-title">{t('reportTitle', { target: label })}</h1>
-      {title && <div class="report-target"><span class="capsule">{label}</span><Preview value={title} /></div>}
+      {title && <div class="report-target"><span class="capsule">{label}</span><Preview value={title} type={type} /></div>}
       <div class="report-label">{t('violationCategory')}</div>
       <div class="capsules">
         {CATEGORIES.map(([key, word]) => (

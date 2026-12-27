@@ -11,14 +11,18 @@ export function headingsOf(root) {
 }
 
 // The headings in reading order, one body line each; a tap goes to the
-// heading in the text.
-export function TocList({ headings }) {
+// heading in the text. Opening and closing slides the text below.
+export function TocList({ headings, open }) {
   return (
-    <nav class="toc">
-      {headings.map((h, i) => (
-        <button key={i} style={{ paddingLeft: `${16 * h.depth}px` }}
-          onClick={() => h.node.scrollIntoView({ behavior: 'smooth', block: 'start' })}>{h.text}</button>
-      ))}
-    </nav>
+    <div class={`toc-fold${open ? ' open' : ''}`} inert={!open}>
+      <div>
+        <nav class="toc">
+          {headings.map((h, i) => (
+            <button key={i} style={{ paddingLeft: `${16 * h.depth}px` }}
+              onClick={() => h.node.scrollIntoView({ behavior: 'smooth', block: 'start' })}>{h.text}</button>
+          ))}
+        </nav>
+      </div>
+    </div>
   );
 }

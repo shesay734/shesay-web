@@ -5,3 +5,10 @@ export const ToggleTile = ({ label, on, onChange, disabled }) => (
     <span class="round-box" />{label}
   </label>
 );
+
+// The app's switch, right after its words.
+export const SwitchTile = ({ label, on, onChange }) => (
+  <label class="switch-tile">
+    {label}<input type="checkbox" role="switch" checked={on} onChange={e => onChange(e.currentTarget.checked)} /><span class="switch" />
+  </label>
+);

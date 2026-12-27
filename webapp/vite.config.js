@@ -27,5 +27,5 @@ export default defineConfig({
       },
     },
   },
-  server: { port: 5180, host: true },
+  server: { port: 5180, host: true, fs: { allow: ['..'] } },
 });
