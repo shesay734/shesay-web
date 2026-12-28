@@ -16,7 +16,7 @@ Your information is stored in the encrypted cloud database provided by Supabase,
 4. Information Sharing
 We do not sell your personal information to any third party. We may share your information only in the following necessary circumstances:
 • SMS verification: verification messages are sent through Twilio (integrated via Supabase);
-• Content moderation: images you upload may be submitted to Alibaba Cloud for content safety detection;
+• Content moderation: images you upload may be used for third-party content moderation;
 • Legal requirements: where required by law, government authorities, or to protect public safety and legitimate rights.
 5. Your Rights
 You have the right to access, correct, and delete your personal information, and to delete your account. You can update your email and password in the "Account" section of the App. After account deletion, we will delete the personal information associated with your account.

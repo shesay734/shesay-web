@@ -16,7 +16,7 @@ Suas informações são armazenadas no banco de dados em nuvem criptografado for
 4. Compartilhamento de informações
 Não vendemos suas informações pessoais a terceiros. Podemos compartilhar suas informações apenas nas seguintes circunstâncias necessárias:
 • Verificação por SMS: as mensagens de verificação são enviadas pelo Twilio (integrado via Supabase);
-• Moderação de conteúdo: as imagens que você envia podem ser submetidas à Alibaba Cloud para detecção de segurança de conteúdo;
+• Moderação de conteúdo: as imagens que você envia podem ser usadas para a moderação de conteúdo por terceiros;
 • Exigências legais: quando exigido por lei, por autoridades governamentais ou para proteger a segurança pública e direitos legítimos.
 5. Seus direitos
 Você tem o direito de acessar, corrigir e excluir suas informações pessoais e de excluir sua conta. Você pode atualizar seu e-mail e sua senha na seção "Conta" do App. Após a exclusão da conta, excluiremos as informações pessoais associadas a ela.

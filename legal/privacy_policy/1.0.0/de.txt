@@ -16,7 +16,7 @@ Deine Daten werden in der verschlüsselten Cloud-Datenbank von Supabase gespeich
 4. Weitergabe von Daten
 Wir verkaufen deine personenbezogenen Daten nicht an Dritte. Wir geben deine Daten nur in den folgenden notwendigen Fällen weiter:
 • SMS-Verifizierung: Bestätigungsnachrichten werden über Twilio (eingebunden über Supabase) versendet;
-• Moderation von Inhalten: Von dir hochgeladene Bilder können zur Prüfung der Inhaltssicherheit an Alibaba Cloud übermittelt werden;
+• Moderation von Inhalten: Von dir hochgeladene Bilder können zur Inhaltsmoderation durch Dritte verwendet werden;
 • gesetzliche Anforderungen: wenn dies gesetzlich, von Behörden oder zum Schutz der öffentlichen Sicherheit und berechtigter Rechte verlangt wird.
 5. Deine Rechte
 Du hast das Recht, auf deine personenbezogenen Daten zuzugreifen, sie zu berichtigen und zu löschen sowie dein Konto zu löschen. Deine E-Mail-Adresse und dein Passwort kannst du im Bereich „Konto“ der App ändern. Nach der Löschung des Kontos löschen wir die mit deinem Konto verbundenen personenbezogenen Daten.

@@ -16,7 +16,7 @@ Vos informations sont stockées dans la base de données cloud chiffrée fournie
 4. Partage des informations
 Nous ne vendons pas vos informations personnelles à des tiers. Nous pouvons partager vos informations uniquement dans les circonstances nécessaires suivantes :
 • Vérification par SMS : les messages de vérification sont envoyés via Twilio (intégré via Supabase) ;
-• Modération du contenu : les images que vous téléversez peuvent être soumises à Alibaba Cloud pour détection de sécurité du contenu ;
+• Modération du contenu : les images que vous téléversez peuvent être utilisées pour la modération de contenu par des tiers ;
 • Exigences légales : lorsque la loi ou les autorités gouvernementales l’exigent, ou pour protéger la sécurité publique et les droits légitimes.
 5. Vos droits
 Vous avez le droit d’accéder à vos informations personnelles, de les corriger et de les supprimer, ainsi que de supprimer votre compte. Vous pouvez mettre à jour votre e-mail et votre mot de passe dans la section « Compte » de l’Application. Après la suppression du compte, nous supprimerons les informations personnelles associées à votre compte.
