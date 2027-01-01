@@ -129,13 +129,21 @@ export async function reorderFiles(ids) {
   if (error) throw error;
 }
 
-export async function uploadImage(file, folderId) {
-  const ext = ({ 'image/png': 'png', 'image/gif': 'gif', 'image/webp': 'webp' })[file.type] || 'jpg';
-  const path = `library_${uid()}_${Date.now()}.${ext}`;
-  const body = await put('image-post', path, file, file.type || 'image/jpeg', {
-    'x-file-name': encodeURIComponent(file.name || ''), ...(folderId ? { 'x-folder-id': folderId } : {}),
-  });
-  try { await put('image-post', thumbPath(path), await makeThumbnail(file), 'image/jpeg', {}, true); } catch (_) { /* maintenance backfills it */ }
+const randomId = () => [...crypto.getRandomValues(new Uint8Array(12))].map(b => b.toString(16).padStart(2, '0')).join('');
+export const publicUrl = (bucket, path) => `${MEDIA}/${bucket}/${path}`;
+// The address of a file is made before it is stored; a share link's token too.
+const libraryPath = e => `library_${uid()}_${Date.now()}_${randomId()}.${e}`;
+export const newImagePath = (file, compress) => libraryPath(compress && file.size >= COMPRESSED_IMAGE_BYTES ? 'jpg' : ({ 'image/png': 'png', 'image/gif': 'gif', 'image/webp': 'webp' })[file.type] || 'jpg');
+export const newVideoPath = name => libraryPath(ext(name));
+export const newFilePath = name => `${uid()}/${randomId()}${ext(name) ? `.${ext(name)}` : ''}`;
+export const newShareToken = randomId;
+const uploadHeaders = (name, folderId) => ({ 'x-file-name': encodeURIComponent(name || ''), ...(folderId ? { 'x-folder-id': folderId } : {}) });
+
+// `again`: an earlier try failed and may have left the file there.
+export async function uploadImage(file, { path, compress, again, folderId }) {
+  const image = compress ? await compressImage(file) : file;
+  const body = await put('image-post', path, image, image.type || 'image/jpeg', uploadHeaders(image.name, folderId), again);
+  try { await put('image-post', thumbPath(path), await makeThumbnail(image), 'image/jpeg', {}, true); } catch (_) { /* maintenance backfills it */ }
   return body.file;
 }
 
@@ -195,34 +203,21 @@ export const mimeTypeForName = name => MIME[ext(name || '')] || 'application/oct
 // for the camera and microphone and offers the camera first; pictures and
 // videos have their own Upload media.
 export const FILE_ACCEPT = 'application/*,text/*,.pdf,.doc,.docx,.xls,.xlsx,.ppt,.pptx,.odt,.ods,.rtf,.txt,.md,.log,.csv,.tsv,.json,.xml,.html,.htm,.epub,.zip';
-const randomId = () => [...crypto.getRandomValues(new Uint8Array(12))].map(b => b.toString(16).padStart(2, '0')).join('');
 
-export async function uploadFile(file, folderId) {
-  const name = file.name || 'file', e = ext(name), video = VIDEO.has(e);
-  const path = video ? `library_${uid()}_${Date.now()}_${randomId()}.${e}` : `${uid()}/${randomId()}${e ? `.${e}` : ''}`;
-  const body = await put(video ? 'image-post' : 'cloud-files', path, file, mimeTypeForName(name), {
-    'x-file-name': encodeURIComponent(name), ...(folderId ? { 'x-folder-id': folderId } : {}),
-  });
+export async function uploadFile(file, { path, again, folderId }) {
+  const name = file.name || 'file';
+  const body = await put(isVideoName(name) ? 'image-post' : 'cloud-files', path, file, mimeTypeForName(name), uploadHeaders(name, folderId), again);
   return body.file;
 }
 
-// Upload file in Cloud Service and the pickers: images keep the image
-// flow (thumbnail), unplayable video formats are refused like in the app.
 export const isImageFile = file => isImageName(file.name || '') || ((file.type || '').startsWith('image/') && !isVideoName(file.name || ''));
-export async function uploadAny(file, folderId, { compress = false } = {}) {
-  if (isImageFile(file)) {
-    const body = compress ? await compressImage(file) : file;
-    if (body.size > MAX_IMAGE_BYTES) throw new Error('too large');
-    return uploadImage(body, folderId);
-  }
-  if (isVideoName(name) && !isPlayableVideoName(name)) throw new Error('video format');
-  if (file.size > MAX_FILE_BYTES) throw new Error('too large');
-  return uploadFile(file, folderId);
-}
 
 // Share links (CloudStorage.share + cloudShareMarkdown).
-export async function share(fileIds = [], folderIds = []) {
-  const { data, error } = await sb.rpc('create_cloud_share', { p_file_ids: fileIds, p_folder_ids: folderIds });
+// `forText`: the link goes into a text; others can open it, and its files are
+// reviewed, only once that text is shared. `token`: the one a new file's link
+// already has.
+export async function share(fileIds = [], folderIds = [], { token: made, forText = false } = {}) {
+  const { data, error } = await sb.rpc('create_cloud_share', { p_file_ids: fileIds, p_folder_ids: folderIds, ...(made ? { p_token: made } : {}), p_active: !forText });
   if (error) throw error;
   return data;
 }
@@ -236,7 +231,8 @@ const connectionCall = async (name, args) => {
 export const getConnection = folderId => connectionCall('get_cloud_connection', { p_folder_id: folderId });
 export const saveConnection = (folderId, canWrite, newKey = false) => connectionCall('save_cloud_connection', { p_folder_id: folderId, p_can_write: canWrite, p_new_key: newKey });
 export const deleteConnection = folderId => connectionCall('delete_cloud_connection', { p_folder_id: folderId });
-export const shareMarkdown = (tok, name, folder) => `[${folder ? '📁' : '🔗'} ${String(name || '').replace(/[[\]\n]/g, ' ').trim()}](https://shesayllc.com/file.html?s=${tok})`;
+export const shareUrl = tok => `https://shesayllc.com/file.html?s=${tok}`;
+export const shareMarkdown = (tok, name, folder) => `[${folder ? '📁' : '🔗'} ${String(name || '').replace(/[[\]\n]/g, ' ').trim()}](${shareUrl(tok)})`;
 
 // MediaStorage.createSignedUrls: a time-limited link to a private file.
 export async function signedUrl(bucket, path, expiresIn = 3600) {

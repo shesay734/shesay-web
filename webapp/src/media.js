@@ -1,10 +1,15 @@
 import { sb } from './sb.js';
+import { previewOf } from './pendingUploads.js';
 
 const MEDIA = 'https://media.shesayllc.com/';
 const THUMB_BUCKETS = ['image-post', 'image-cover', 'image-comments'];
 
-// Old Supabase storage links point at the same file on the media server.
+// Old Supabase storage links point at the same file on the media server. A
+// picture picked during this visit shows from the browser itself: it may
+// still be uploading.
 export function currentUrl(url) {
+  const picked = previewOf(url);
+  if (picked) return picked;
   const m = /\/storage\/v1\/object\/public\/(.+)$/.exec(url || '');
   return m ? MEDIA + m[1] : url;
 }
@@ -12,6 +17,7 @@ export function currentUrl(url) {
 // Lists load the small copy the app saved next to the picture (thumb_…),
 // falling back to the picture itself (image_thumbnails.dart).
 export function thumbUrl(url) {
+  if (previewOf(url)) return null;
   url = currentUrl(url);
   if (!url.startsWith(MEDIA)) return null;
   const rest = url.slice(MEDIA.length).split('?')[0];

@@ -31,10 +31,31 @@ export function isViewed(post) {
   const seen = time(mark);
   return seen != null && followUp <= seen;
 }
+// "Updated since your last visit!": a post opened here before has a newer
+// follow-up or published modification. Never on the reader's own posts.
+const MODIFIED = 'viewed_post_modifications';
+const modifiedMarks = () => { try { return JSON.parse(localStorage.getItem(MODIFIED) || '{}') || {}; } catch (_) { return {}; } };
+export function updatedSinceVisit(post, uid) {
+  if (post?.id == null || !(String(post.id) in loadMarks()) || (uid && post.author_id === uid)) return false;
+  if (!isViewed(post)) return true;
+  const modified = time(post.last_modified_at);
+  const seen = modified == null ? null : time(modifiedMarks()[String(post.id)]);
+  return seen != null && modified > seen;
+}
+function noteModification(post) {
+  const all = modifiedMarks();
+  delete all[String(post.id)];
+  all[String(post.id)] = 'last_modified_at' in post ? post.last_modified_at || '1970-01-01T00:00:00.000Z' : new Date().toISOString();
+  const ids = Object.keys(all);
+  for (const id of ids.slice(0, Math.max(0, ids.length - 3000))) delete all[id];
+  try { localStorage.setItem(MODIFIED, JSON.stringify(all)); } catch (_) {}
+}
 // True when this visit counts as a view (the first one, or the first after
 // a newer follow-up).
 export function recordVisit(post) {
-  if (post?.id == null || isViewed(post)) return false;
+  if (post?.id == null) return false;
+  noteModification(post);
+  if (isViewed(post)) return false;
   const followUp = 'last_follow_up_at' in post ? (post.last_follow_up_at || '1970-01-01T00:00:00.000Z') : new Date().toISOString();
   loadMarks()[String(post.id)] = new Date(time(followUp) ?? 0).toISOString();
   saveMarks();

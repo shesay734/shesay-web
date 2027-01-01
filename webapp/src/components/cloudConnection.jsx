@@ -26,7 +26,7 @@ function ConnectionSheet({ connection, done }) {
   return (
     <Sheet title={t('cloudConnectApps')} onClose={() => done()} onConfirm={() => done(choice)}>
       <Line label={t('cloudConnectAddress')} value={`${MEDIA}/dav/${connection.id}/`} />
-      <Line label={t('cloudConnectUsername')} value={USERNAME} />
+      <Line label={t('cloudConnectUsername')} value={connection.username || USERNAME} />
       {connection.key
         ? <Line label={t('cloudConnectKeyOnce')} value={connection.key} />
         : <Line label={t('cloudConnectKey')} value="••••••••" onNewKey={() => done('newKey')} />}

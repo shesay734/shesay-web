@@ -7,6 +7,7 @@ import { Icon } from '../../icons.jsx';
 import { PubBar } from '../../components/PubBar.jsx';
 import { canContribute } from '../../publication.js';
 import { CloudPicker } from '../../components/CloudPicker.jsx';
+import { addToGallery, galleryChoices } from './manageTools.jsx';
 import { Sheet } from '../../components/Sheet.jsx';
 import { toast } from '../../ui.js';
 import { sheet } from '../../components/dialogs.jsx';
@@ -98,15 +99,12 @@ export default function GalleryReader({ id }) {
     if (vertical) { document.querySelectorAll('.gallery-vertical .gallery-img, .gallery-vertical .gallery-locked')[i]?.scrollIntoView({ block: 'start' }); return; }
     setIndex(i); setReading(true);
   };
-  const addImages = async urls => {
+  const addImages = picks => {
     setPicking(false);
-    if (!urls.length) return;
-    const { data: rows, error } = await sb.from('user_media').update({ publication_id: id }).eq('owner_id', uid).in('public_url', [...new Set(urls)]).select('id');
-    if (error || !rows?.length) { toast(t('selectedImagesUnavailable')); return; }
-    load();
+    addToGallery(id, picks.map(p => p.url)).then(saved => saved && load());
   };
   const bar = (
-    <PubBar pub={pub} bookmarked={state.bookmarked} canManage={canManage} canSubmit={state.contributes} onCreate={() => setPicking(true)}
+    <PubBar pub={pub} bookmarked={state.bookmarked} canManage={canManage} canSubmit={state.contributes} onCreate={async () => setPicking(await galleryChoices(id))}
       upperFirst={[moreFailed && { label: t('retryAction'), onClick: more }]}
       before={[{ label: t('galleryOverview'), onClick: overview }]} />
   );
@@ -119,7 +117,7 @@ export default function GalleryReader({ id }) {
       {pub.content && <p class={`pub-intro${introOpen ? ' open' : ''}`} style={{ WebkitLineClamp: introOpen ? 'unset' : 4 }} onClick={() => setIntroOpen(o => !o)}>{pub.content}</p>}
     </div>
   );
-  const picker = picking && <CloudPicker max={9} onClose={() => setPicking(false)} onPick={addImages} />;
+  const picker = picking && <CloudPicker only="images" allowed={picking} onClose={() => setPicking(false)} onPick={addImages} />;
 
   // Vertical: the cover page, then the images one under another.
   if (vertical) {

@@ -4,11 +4,15 @@ import { sb, session } from '../../sb.js';
 import { currentUrl } from '../../media.js';
 import { previewText } from '../../format.js';
 import { toast } from '../../ui.js';
+import { restrictionMessage } from '../../restrictions.js';
+import { usePictures } from '../../uploadNotice.js';
 import { Icon } from '../../icons.jsx';
 import { CloudPicker } from '../../components/CloudPicker.jsx';
 import { OpenFolderHeader } from './Folders.jsx';
+import { ColorDot, ColorSheet } from '../../components/ColorSheet.jsx';
+import { CompactPost } from '../../components/CompactPost.jsx';
 import { FabBar } from '../../components/FabBar.jsx';
-import { newFolder, addVolume, showActions } from './manageTools.jsx';
+import { moveForumPost, newFolder, addVolume, addToGallery, galleryChoices, showActions } from './manageTools.jsx';
 
 // The publication's editor (publication_editor_page / publication_manage_page
 // / forum_editor_page / publication_gallery_manage_page) from
@@ -36,6 +40,7 @@ export default function PubManage({ id }) {
   const [busy, setBusy] = useState(false);
   const [dragging, setDragging] = useState(null); // { kind: 'group' | 'media', id }
   const [pickingBg, setPickingBg] = useState(false);
+  const [coloring, setColoring] = useState(false);
   const newId = useRef(crypto.randomUUID());
   const uid = session()?.user?.id;
 
@@ -79,10 +84,13 @@ export default function PubManage({ id }) {
   };
   const create = async () => {
     if (busy) return;
-    if (type === 'gallery') { setPicking(true); return; }
+    if (type === 'gallery') { setPicking(await galleryChoices(id)); return; }
     if (type !== 'novel') {
-      const last = items[items.length - 1];
-      location.hash = `/write/${type === 'forum' ? 'daily' : 'report'}?publication=${encodeURIComponent(id)}${last ? `&after=${last.id}` : ''}`;
+      // Forums: into the open tab (a root folder), or the folder open in it.
+      let root = openFolder;
+      while (root?.parentId) root = folders.find(f => f.id === root.parentId);
+      const place = type === 'forum' && root ? `&tab=${root.id}${root === openFolder ? '' : `&folder=${openFolder.id}`}` : '';
+      location.hash = `/write/${type === 'forum' ? 'daily' : 'report'}?publication=${encodeURIComponent(id)}${place}`;
       return;
     }
     setBusy(true);
@@ -93,15 +101,9 @@ export default function PubManage({ id }) {
     newId.current = crypto.randomUUID();
     location.hash = `/publication/${id}/chapter/${chapterId}/edit`;
   };
-  const addImages = async urls => {
+  const addImages = picks => {
     setPicking(false);
-    if (!urls.length) return;
-    setBusy(true);
-    const { data: rows, error } = await sb.from('user_media').update({ publication_id: id }).eq('owner_id', uid).in('public_url', [...new Set(urls)]).select('id');
-    setBusy(false);
-    if (error || !rows?.length) { toast(t('selectedImagesUnavailable')); return; }
-    if (!canManage && pub.submission_mode === 'all_review') toast(t('submittedReview'));
-    load();
+    addToGallery(id, picks.map(p => p.url), { folderId: openFolder?.id, done: !canManage && pub.submission_mode === 'all_review' ? t('submittedReview') : null }).then(saved => saved && load());
   };
   const reload = async () => { setPicked(new Set()); setSelecting(false); await load(); };
   const authorName = uidOf => (data.authors || []).find(a => String(a.id) === String(uidOf))?.nickname || '';
@@ -173,13 +175,27 @@ export default function PubManage({ id }) {
     const { error } = await sb.from('forum_tabs').update({ posting_permission: value }).eq('id', tab.id);
     if (error) { setData(before); toast(error.message || t('opFailed')); }
   };
-  const setBackground = async urls => {
+  const setBackground = async ([{ url }]) => {
     setPickingBg(false);
-    if (!urls.length) return;
-    const { error } = await sb.from('posts').update({ background_image_url: urls[0] }).eq('id', id);
-    if (error) { toast(error.message || t('opFailed')); return; }
+    const saved = await usePictures([url], {
+      spot: `background ${id}`, done: t('opSuccess'), failed: error => restrictionMessage(error) || t('opFailed'),
+      save: async () => { const { error } = await sb.from('posts').update({ background_image_url: url }).eq('id', id); if (error) throw error; },
+    });
+    if (saved) load();
+  };
+  const setPageColor = async value => {
+    if (value === (pub.page_color || null)) return;
+    const { error } = await sb.from('posts').update({ page_color: value }).eq('id', id);
+    if (error) { toast(restrictionMessage(error) || t('opFailed')); return; }
     toast(t('opSuccess'));
     load();
+  };
+  // A forum post dropped on a folder goes into it; on the open folder's
+  // header, one folder up.
+  const dropPost = async folderId => {
+    const from = dragging?.kind === 'post' ? dragging.id : null;
+    setDragging(null);
+    if (from) await moveForumPost(from, folderId, load);
   };
   const addFolder = () => {
     if (type === 'forum' && !openFolder && tabs.length >= 5) { toast(t('maxFiveSections')); return; }
@@ -217,6 +233,11 @@ export default function PubManage({ id }) {
       {pick(String(it.id))}
     </div>
   );
+  const postRow = it => (
+    <CompactPost key={it.id} post={type === 'forum' ? { ...it, post_type: 'daily' } : { ...it, title: it.title || t('noTitle') }} author={(data.authors || []).find(a => String(a.id) === String(it._author))}
+      picked={selecting ? picked.has(String(it.id)) : null} onClick={() => open(it)}
+      draggable={type === 'forum' && !selecting && canManage} onDragStart={() => setDragging({ kind: 'post', id: String(it.id) })} onDragEnd={() => setDragging(null)} />
+  );
   // Novels: chapters under their volume (a selected volume selects its chapters).
   const listRows = [];
   let lastVolume = null;
@@ -235,13 +256,13 @@ export default function PubManage({ id }) {
         lastVolume = volume;
       }
     }
-    listRows.push(row(it));
+    listRows.push(it._kind === 'post' ? postRow(it) : row(it));
   }
 
   return (
     <div class="pub-page pub-manage">
       <div class="page-title-row">
-        <h1 class="page-title">{pub.title || t('publication')}</h1>
+        <h1 class="page-title">{t('publicationEdit')}</h1>
         {type === 'gallery' && (
           <label class="title-select">{t('pageTurnMode')}
             <select value={direction} disabled={!canManage} onChange={e => setDirection(e.currentTarget.value)}>
@@ -257,15 +278,20 @@ export default function PubManage({ id }) {
           <span class="forum-bg-end">{pub.background_image_url && <img src={currentUrl(pub.background_image_url)} alt="" />}<Icon name="chevronRight" size={20} color="#9e9e9e" /></span>
         </button>
       )}
-      {openFolder && <OpenFolderHeader folder={openFolder} onBack={() => setOpenFolder(openFolder.parentId ? folders.find(f => f.id === openFolder.parentId) || null : null)} reportReader={type === 'report_collection'} />}
+      {type === 'forum' && owner && !openFolder && (
+        <button class="settings-row forum-bg-row" onClick={() => setColoring(true)}>
+          <span>{t('forumPageColor')}</span>
+          <span class="forum-bg-end"><ColorDot value={pub.page_color} /><Icon name="chevronRight" size={20} color="#9e9e9e" /></span>
+        </button>
+      )}
+      {openFolder && <div onDragOver={e => dragging?.kind === 'post' && e.preventDefault()} onDrop={e => { e.preventDefault(); dropPost(openFolder.parentId); }}><OpenFolderHeader folder={openFolder} onBack={() => setOpenFolder(openFolder.parentId ? folders.find(f => f.id === openFolder.parentId) || null : null)} reportReader={type === 'report_collection'} /></div>}
       {level.map(f => {
         const tab = !openFolder ? tabOf(f.id) : null;
         return (
           <div key={f.id} class={`folder-bar${type === 'report_collection' ? ' white' : ''}${dragging?.id === f.id ? ' dragging' : ''}`}
             draggable={!selecting && (canManage || owner)} onDragStart={() => setDragging({ kind: 'group', id: f.id })} onDragEnd={() => setDragging(null)}
-            onDragOver={e => dragging?.kind === 'group' && e.preventDefault()} onDrop={e => { e.preventDefault(); dropGroup(f.id); }}
+            onDragOver={e => ['group', 'post'].includes(dragging?.kind) && e.preventDefault()} onDrop={e => { e.preventDefault(); if (dragging?.kind === 'post') dropPost(f.id); else dropGroup(f.id); }}
             onClick={() => (selecting ? toggle(f.id) : setOpenFolder(f))}>
-            <Icon name="folder" size={22} color="#000" />
             <span class="folder-name">{f.name}</span>
             {ownerTag(f.ownerId)}
             {tab && !selecting && (
@@ -275,7 +301,7 @@ export default function PubManage({ id }) {
                 <option value="all_contributors">{t('allCoCreators')}</option>
               </select>
             )}
-            {selecting ? pick(f.id) : <Icon name="chevronRight" size={20} color="rgba(0,0,0,.54)" />}
+            {selecting ? pick(f.id) : <Icon name="arrowForward" size={24} color="#000" />}
           </div>
         );
       })}
@@ -297,8 +323,9 @@ export default function PubManage({ id }) {
       ) : listRows}
       {!shown.length && !level.length && <p class="empty-inline pub-empty">{t(type === 'novel' ? 'novelNoChapters' : 'noContent')}</p>}
       <FabBar upper={upper} primary={primary} />
-      {picking && <CloudPicker max={9} onClose={() => setPicking(false)} onPick={addImages} />}
-      {pickingBg && <CloudPicker max={1} onClose={() => setPickingBg(false)} onPick={setBackground} />}
+      {picking && <CloudPicker only="images" allowed={picking} onClose={() => setPicking(false)} onPick={addImages} />}
+      {coloring && <ColorSheet title={t('forumPageColor')} current={pub.page_color} onClose={() => setColoring(false)} onSave={setPageColor} />}
+      {pickingBg && <CloudPicker only="images" max={1} onClose={() => setPickingBg(false)} onPick={setBackground} />}
     </div>
   );
 }

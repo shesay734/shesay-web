@@ -38,18 +38,29 @@ export function dateTime(raw) {
   return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())} ${p(d.getHours())}:${p(d.getMinutes())}`;
 }
 
-// List previews: no pictures, layout marks or post links (ui_common.dart
-// listPreviewMarkdown), and the inline Markdown marks drawn as plain text.
-const MD_IMAGE = /[!！]\s*\[[^\]]*\]\s*\((?:[^()]|\([^()]*\))*\)/gs;
-const POST_QUOTE = /<?!--\s*postquote:.*?(?:-->|$)/gs;
-const HTML_COMMENT = /<!--[^>]*-->/g;
-const POST_LINK = /shesay:\/\/post\/[A-Za-z0-9_-]+/g;
-const BARE_IMAGE = /(?<![(\w])https?:\/\/[^\s)]+\.(?:jpg|jpeg|png|webp|gif)\b/gi;
+// What lists leave out of a text (ui_common.dart _previewPartSource):
+// pictures, quoted posts, other markers, post links, bare picture links.
+const LEFT_OUT = new RegExp(`\\s*(?:(?:${[
+  String.raw`[!！]\s*\[[^\]]*\]\s*\((?:[^()]|\([^()]*\))*\)`,
+  String.raw`<?!--\s*postquote:[^]*?(?:-->|$)`,
+  String.raw`<!--[^>]*-->`,
+  // A marker cut in two at the end of a paid preview.
+  String.raw`<!--(?:plugin|/|images|video|next|covers)[^>]*$`,
+  String.raw`shesay://post/[A-Za-z0-9_-]+`,
+  String.raw`(?<![(\w])https?://[^\s)]+\.(?:[jJ][pP][eE]?[gG]|[pP][nN][gG]|[wW][eE][bB][pP]|[gG][iI][fF])\b`,
+].join('|')})\\s*)+`, 'g');
+// listPreviewMarkdown: what is taken out never leaves an empty line of its
+// own, only as many line breaks as were written on one side of it.
+export const listMarkdown = text => String(text || '').replace(/\r\n?/g, '\n').trim().replace(LEFT_OUT, whole => {
+  if (!whole.includes('\n')) return whole.trim().length < whole.length ? ' ' : '';
+  const before = /^\s*/.exec(whole)[0], after = /\s*$/.exec(whole)[0];
+  const breaks = Math.max(1, before.split('\n').length - 1, after.split('\n').length - 1);
+  return '\n'.repeat(Math.min(breaks, 2)) + after.slice(after.lastIndexOf('\n') + 1);
+}).trim();
+
+// The same on plain lines, the marks drawn as plain text (small previews).
 export function previewText(content) {
-  return String(content || '')
-    .replace(/\r\n?/g, '\n')
-    .replace(MD_IMAGE, '').replace(POST_QUOTE, '').replace(HTML_COMMENT, '')
-    .replace(POST_LINK, '').replace(BARE_IMAGE, '')
+  return listMarkdown(content)
     .replace(/^[ \t]{0,3}#{1,6}[ \t]+(.*?)(?:[ \t]+#+)?[ \t]*$/gm, '$1')
     .replace(/^\s{0,3}>\s?/gm, '')
     .replace(/^\s{0,3}%{2,}\s*|%{2,}\s*$/gm, '')
@@ -60,15 +71,49 @@ export function previewText(content) {
     .trim();
 }
 
-// The cover, then the pictures in the body (feed_grid_view.dart _listImageUrls).
-export function listImageUrls(post) {
-  const urls = [];
-  const add = url => { url = (url || '').trim(); if (url && !urls.includes(url)) urls.push(url); };
-  if (post.cover_image_url && !post.cover_image_deleted) add(post.cover_image_url);
-  const content = String(post.content || '');
-  for (const m of content.matchAll(/!\[[^\]]*\]\(([^)]+)\)/g)) add(m[1]);
-  for (const m of content.matchAll(/https?:\/\/[^\s)]+\.(?:jpg|jpeg|png|webp|gif)/gi)) add(m[0]);
-  return urls.filter(u => /^https:\/\//i.test(u));
+// post_covers.dart: up to three pictures picked in the app as the post's
+// cover, kept by file name at the end of the body.
+export const coverName = url => url.split(/[?#]/)[0].split('/').pop().replace(/\.\w+$/, '');
+export const coversOf = body => (/<!--covers:([^>]*)-->/.exec(body || '')?.[1] || '').split('|').filter(Boolean);
+export function coverUrlsOf(body) {
+  const names = coversOf(body);
+  if (!names.length) return names;
+  const urls = new Map([...body.matchAll(/!\[[^\]]*\]\(([^)\s]+)\)/g)].map(m => [coverName(m[1]), m[1]]));
+  return names.map(name => urls.get(name)).filter(Boolean);
 }
+
+// image_layout.dart savedImageBlocks: the picture blocks of a text in order,
+// each with its layout (videos left out).
+const ITEM = String.raw`(?:!\[[^\]]*\]\([^)\s]+\)|<!--video:[^>\s]+-->)`;
+const IMAGE_BLOCK = new RegExp(`<!--images:(swipe|collage)-->\\s*(?:${ITEM}\\s*)+<!--/images-->|${ITEM}(?:\\n${ITEM})*|https?://[^\\s)]+\\.(?:jpg|jpeg|png|webp|gif)`, 'gi');
+const imageBlocks = body => [...body.matchAll(IMAGE_BLOCK)].map(m => ({
+  layout: m[1] || 'vertical',
+  urls: (m[0].startsWith('http') ? [m[0]] : [...m[0].matchAll(/!\[[^\]]*\]\(([^)\s]+)\)/g)].map(x => x[1]))
+    .filter(url => /^https:\/\//i.test(url) && !/\.(mp4|m4v|mov|webm)(\?|#|$)/i.test(url)),
+}));
+
+// post_list_row.dart: a report's cover; else the covers the author picked, as
+// a collage, or a daily post's first picture block this reader may see.
+export function listImages(post, hidden) {
+  const content = withMedia(post);
+  if (post.post_type !== 'daily' && post.cover_image_url && !post.cover_image_deleted) return { layout: 'vertical', urls: [post.cover_image_url] };
+  for (const block of [{ layout: 'collage', urls: coverUrlsOf(content) }, ...(post.post_type === 'daily' ? imageBlocks(content) : [])]) {
+    const urls = block.urls.filter(url => !hidden(url));
+    if (urls.length) return { layout: block.layout, urls };
+  }
+  return null;
+}
+
+// A list may carry only the start of a text; the pictures after it come apart.
+function withMedia(post) {
+  const content = String(post.content || '');
+  return post.__cut_media ? `${content}\n\n${post.__cut_media}` : content;
+}
+
+// Every picture a list row may show (their review status is asked together).
+export const listImageUrls = post => [...new Set([
+  ...(post.cover_image_url && !post.cover_image_deleted ? [post.cover_image_url] : []),
+  ...imageBlocks(withMedia(post)).flatMap(b => b.urls),
+])];
 
 export const isCompleted = post => !!post.completed_at;

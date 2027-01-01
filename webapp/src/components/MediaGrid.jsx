@@ -1,50 +1,65 @@
-import { useEffect, useState } from 'preact/hooks';
-import { thumbUrl, currentUrl, isVideoUrl, mediaView, verdictKnown, onVerdicts } from '../media.js';
+import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks';
+import { thumbUrl, currentUrl, mediaView, verdictKnown, onVerdicts } from '../media.js';
+import { layoutGallery } from '../markdown.js';
+import { listRatio } from '../listPreview.js';
 
-// widgets/post_media_grid.dart: one picture at its shape (0.618–1.618), two
-// side by side at 16:9, three as a big one beside two (220 px high).
+// Width / height of the pictures seen so far (ImageSizeCache).
+const ratios = new Map();
+export const ratioOf = url => ratios.get(url);
+
 function Tile({ url, onLoad }) {
   const thumb = thumbUrl(url);
   const [src, setSrc] = useState(thumb || currentUrl(url));
-  const view = mediaView(url);
-  if (isVideoUrl(url)) {
-    return <div class="mg-tile"><video src={`${currentUrl(url)}#t=0.1`} muted playsInline preload="metadata" /><span class="mg-play" /></div>;
-  }
+  // Nothing is drawn until the picture's review status is known, so one
+  // others may not see never shows for a moment.
+  if (!verdictKnown(url)) return <div class="mg-tile" />;
   return (
     <div class="mg-tile">
       <img src={src} alt="" loading="lazy" decoding="async"
         onLoad={e => onLoad && onLoad(e.currentTarget)}
         onError={() => { if (src !== currentUrl(url)) setSrc(currentUrl(url)); }} />
-      {view === 'marked' && <span class="violation-mark inside">!</span>}
+      {mediaView(url) === 'marked' && <span class="violation-mark inside">!</span>}
     </div>
   );
 }
 
-export function MediaGrid({ urls }) {
-  // Nothing is drawn until the pictures' review status is known, so a
-  // picture others may not see never shows for a moment.
+// A swipe block, as in the post (its taps open the row's post).
+function Swipe({ urls }) {
+  const box = useRef(null);
+  useLayoutEffect(() => {
+    box.current.dataset.urls = JSON.stringify(urls);
+    layoutGallery(box.current);
+  }, [urls.join('|')]);
+  return <div class="gallery mg-swipe" data-layout="swipe" ref={box} />;
+}
+
+// widgets/post_media_grid.dart, StyledImages(preview): one picture at its own
+// shape, two side by side, three as a big one beside two; every collage 16:9.
+// `onRatio`: the single picture's shape is known now.
+export function MediaGrid({ urls, layout = 'vertical', onRatio }) {
   const [, bump] = useState(0);
   const known = urls.every(verdictKnown);
   useEffect(() => (known ? undefined : onVerdicts(() => bump(n => n + 1))), [known]);
-  const [ratio, setRatio] = useState(1);
-  if (!known) return null;
-  const shown = urls.filter(u => mediaView(u) !== 'hidden').slice(0, 3);
-  if (!shown.length) return null;
+  if (layout === 'swipe') return known ? <Swipe urls={urls} /> : <div class="gallery-swipe" />;
+  const shown = urls.slice(0, 3);
   if (shown.length === 1) {
-    const video = isVideoUrl(shown[0]);
+    const [url] = shown;
     return (
-      <div class="mg-frame" style={{ aspectRatio: video ? '16 / 9' : String(ratio) }}>
-        <Tile url={shown[0]} onLoad={img => setRatio(Math.min(Math.max(img.naturalWidth / Math.max(img.naturalHeight, 1), 0.618), 1 / 0.618))} />
+      <div class="mg-frame" style={{ aspectRatio: layout === 'collage' ? '16 / 9' : String(listRatio(ratios.get(url) || 1)) }}>
+        <Tile key={url} url={url} onLoad={img => {
+          if (ratios.has(url) || !img.naturalHeight) return;
+          ratios.set(url, img.naturalWidth / img.naturalHeight);
+          bump(n => n + 1);
+          onRatio?.();
+        }} />
       </div>
     );
   }
-  if (shown.length === 2) {
-    return <div class="mg-frame mg-two"><Tile url={shown[0]} /><Tile url={shown[1]} /></div>;
-  }
+  if (shown.length === 2) return <div class="mg-frame mg-two">{shown.map(url => <Tile key={url} url={url} />)}</div>;
   return (
     <div class="mg-frame mg-three">
-      <Tile url={shown[0]} />
-      <div class="mg-col"><Tile url={shown[1]} /><Tile url={shown[2]} /></div>
+      <Tile key={shown[0]} url={shown[0]} />
+      <div class="mg-col"><Tile key={shown[1]} url={shown[1]} /><Tile key={shown[2]} url={shown[2]} /></div>
     </div>
   );
 }

@@ -1,99 +1,98 @@
 import { useEffect, useRef, useState } from 'preact/hooks';
 import { t } from '../i18n.js';
-import { sb, uid } from '../sb.js';
-import { go, hashQuery } from '../router.js';
+import { sb, uid, lostUploadsKnown } from '../sb.js';
+import { go, goBack, hashQuery } from '../router.js';
+import { currentUrl } from '../media.js';
+import { asDraft, untilSent, usesPending, isLost, stored } from '../pendingUploads.js';
+import { editorClosed } from '../uploadNotice.js';
+import { useAutosave } from '../autosave.js';
 import { CloudPicker } from '../components/CloudPicker.jsx';
-import { CloudFilePicker } from '../components/CloudFilePicker.jsx';
+import { useUploads } from '../components/cloudItems.jsx';
+import { BodyEditor } from '../components/BodyEditor.jsx';
+import { VersionHistory } from '../components/VersionHistory.jsx';
+import { Icon } from '../icons.jsx';
 import { toast } from '../ui.js';
 import { restrictionMessage } from '../restrictions.js';
-import { Sheet } from '../components/Sheet.jsx';
-import { Field } from '../components/Field.jsx';
-import { activeHashtagQuery, tagSuggestions, clearTagCache, isVideoUrl, savedImageBlock, countMedia, POST_LINK_PREFIX, postQuoteToken } from '../editorTools.js';
+import { ask, choose } from '../components/dialogs.jsx';
+import { clearTagCache } from '../editorTools.js';
+import { editorBody, savedBody, editorImages, withCovers, pluginUnfinished } from '../editorFormat.js';
+import { coversOf } from '../format.js';
 
-// post_editor_page.dart: (report) cover and title, language versions, the
-// text with the app's tools (Bold, Title, Quote article, Link, Insert file,
-// # tag suggestions), pictures and videos from Cloud Service in the chosen
-// layout, Publish. Free posts only: paid settings stay in the app. Listing
-// starts the same review as in the app.
+// post_editor_page.dart: (report) cover, language versions and title, the
+// text with its pictures in place, Save and Publish. Free posts only: paid
+// settings stay in the app. Listing starts the same review as in the app.
+// What is written is saved by itself; a post readers already have stays as
+// it is until Publish (save_post_edit keeps the edit apart).
 export const moderationText = (title, content) => [
   title.trim(),
   content.replace(/<!--[^>]*-->/g, ' ').replace(/!\[[^\]]*\]\([^)]*\)/g, ' ').replace(/https?:\/\/\S+/g, ' ')
     .replace(/[ \t]+/g, ' ').replace(/\s*\n\s*/g, '\n').trim(),
 ].filter(Boolean).join('\n');
 
-// ?id= opens a draft; ?publication= (with ?tab= for a forum tab and
-// ?after= for the position) posts into a publication, as the app's editor.
-// l10n: submittedReview publishSuccess savedToDrafts saveRetry publishRetry
+// ?id= opens a draft; ?publication= (with ?tab= for a forum tab, ?folder= for
+// a folder in it and ?after= for the position) posts into a publication.
+// l10n: submittedReview publishSuccess savedToDrafts saveRetry publishRetry bringOnlineAction publish
 const isAllTab = tab => tab.title === 'All' || tab.title === t('feedAll');
 const LOCALES = ['en', 'es', 'fr', 'it', 'zh', 'de', 'pt', 'ja'];
 const LOCALE_NAMES = { en: () => t('english'), fr: () => t('french'), it: () => t('italian'), es: () => t('spanish'), de: () => 'Deutsch', pt: () => 'Português', ja: () => '日本語', zh: () => t('chinese') };
 const localeName = l => (LOCALE_NAMES[l] || LOCALE_NAMES.zh)();
-// l10n: boldText title quote link displayText inputArticleLink linkFormatInvalid articleNotFound quoteArticleFailed quotedArticle insertLink cloudDailyImageLimit
-// l10n: multiImageStyleTitle multiImageVertical multiImageSwipe multiImageCollage addLocaleVersion deleteLocaleVersion deleteLocaleConfirm originalVersionLabel deleteFailedRetry manage
+const EMPTY = { title: '', content: '' };
 
-// askImageLayout: "Select multi-image layout" when several are inserted.
-function LayoutSheet({ onClose, onPick }) {
-  return (
-    <Sheet title={t('multiImageStyleTitle')} onClose={onClose}>
-      <div class="layout-options">
-        {[['vertical', 'multiImageVertical'], ['swipe', 'multiImageSwipe'], ['collage', 'multiImageCollage']].map(([k, label]) => (
-          <button key={k} class="settings-row" onClick={() => onPick(k)}>{t(label)}</button>
-        ))}
-      </div>
-    </Sheet>
-  );
+async function open(id, daily) {
+  const [{ data: post, error }] = await Promise.all([
+    sb.from('posts').select('title,content,cover_image_url,publication_id,forum_tab_id,published_at').eq('id', id).maybeSingle(), lostUploadsKnown(),
+  ]);
+  if (error || !post) throw error || new Error('missing');
+  const live = !!post.published_at;
+  const [kept, rows] = await Promise.all([
+    live ? sb.from('post_edit_drafts').select().eq('post_id', id).maybeSingle() : { data: null },
+    daily ? { data: [] } : sb.from('post_translations').select('locale,title,content').eq('post_id', id),
+  ]);
+  if (kept.error || rows.error) throw kept.error || rows.error;
+  const translated = list => Object.fromEntries(list.filter(([l]) => l && l !== 'base').map(([l, r]) => [l, { title: r?.title || '', content: editorBody(r?.content) }]));
+  const published = translated(rows.data.map(r => [r.locale, r]));
+  const edit = kept.data;
+  return {
+    live, published, versions: edit?.translations ? translated(Object.entries(edit.translations)) : published,
+    publicationId: post.publication_id, ...(edit ? { title: edit.title, content: edit.content, cover: edit.cover_image_url, tab: edit.forum_tab_id || post.forum_tab_id }
+      : { title: post.title, content: post.content, cover: post.cover_image_url, tab: post.forum_tab_id }),
+  };
 }
+
 export default function Write({ type }) {
   const daily = type === 'daily';
   const query = hashQuery();
-  const draftId = query.get('id');
+  const draftId = query.get('id'), folder = query.get('folder'), after = query.get('after'), firstTab = query.get('tab') || '';
   const [publicationId, setPublicationId] = useState(query.get('publication'));
-  const after = query.get('after');
   const [title, setTitle] = useState('');
   const [content, setContent] = useState('');
+  const [covers, setCovers] = useState([]); // picked in the app
   const [cover, setCover] = useState(null);
-  const [picking, setPicking] = useState(null); // 'cover' | 'body'
+  const [picking, setPicking] = useState(false);
   const [busy, setBusy] = useState(false);
-  const [loading, setLoading] = useState(!!draftId);
+  const [state, setState] = useState(draftId ? 'loading' : 'ready'); // or 'failed'
+  const [live, setLive] = useState(false); // readers have a version of it
   const [tabs, setTabs] = useState(null);
-  const [tab, setTab] = useState(query.get('tab') || '');
+  const [tab, setTab] = useState(firstTab);
   // Language versions (reports): 'base' is the original.
-  const [locales, setLocales] = useState([]);
-  const [active, setActive] = useState('base');
   const [versions, setVersions] = useState({}); // locale → { title, content }
-  const [live, setLive] = useState({}); // published translations, to tell which changed
+  const [active, setActive] = useState('base');
   const [managing, setManaging] = useState(false);
-  const [removing, setRemoving] = useState(null);
-  const [dialog, setDialog] = useState(null); // 'link' | 'quote' | { layout: lines }
-  const [linkText, setLinkText] = useState('');
-  const [linkUrl, setLinkUrl] = useState('https://');
-  const [tags, setTags] = useState(null); // { start, query, items }
-  const tagTimer = useRef(0);
-  const area = useRef(null);
-  const id = useRef(draftId || crypto.randomUUID());
-  // Saved once = the record exists (Save stays in the editor, item 316).
-  const saved = useRef(!!draftId);
+  const [restored, setRestored] = useState(0);
+  const published = useRef({}); // translations as published, to tell which changed
+  const id = useRef(draftId || crypto.randomUUID()).current;
+  const created = useRef(!!draftId);
+  const locales = Object.keys(versions);
+  useUploads();
 
-  useEffect(() => {
-    if (!draftId || daily) return;
-    sb.from('post_translations').select('locale,title,content').eq('post_id', draftId).then(({ data }) => {
-      const rows = (data || []).filter(r => r.locale && r.locale !== 'base');
-      if (!rows.length) return;
-      const map = Object.fromEntries(rows.map(r => [r.locale, { title: r.title || '', content: r.content || '' }]));
-      setVersions(map); setLive(map); setLocales(rows.map(r => r.locale));
-    });
-  }, []);
-  useEffect(() => {
-    if (!draftId) return;
-    sb.from('posts').select('title,content,cover_image_url,publication_id,forum_tab_id').eq('id', draftId).maybeSingle().then(({ data }) => {
-      if (data) {
-        setTitle(data.title || ''); setContent(data.content || ''); setCover(data.cover_image_url || null);
-        if (data.publication_id) setPublicationId(data.publication_id);
-        if (data.forum_tab_id) setTab(data.forum_tab_id);
-      }
-      setLoading(false);
-    });
-  }, []);
+  const load = () => open(draftId, daily).then(d => {
+    setTitle(d.title || ''); setContent(editorBody(d.content)); setCovers(coversOf(d.content)); setCover(isLost(d.cover) ? null : d.cover || null);
+    setVersions(d.versions); published.current = d.published; setLive(d.live);
+    if (d.publicationId) setPublicationId(d.publicationId);
+    if (d.tab) setTab(d.tab);
+    setState('ready');
+  }).catch(() => setState('failed'));
+  useEffect(() => { if (draftId) load(); }, []);
   useEffect(() => {
     if (!daily || !publicationId) return;
     sb.from('forum_tabs').select('id,title,position,posting_permission').eq('forum_id', publicationId).order('position').then(({ data }) => {
@@ -103,175 +102,131 @@ export default function Write({ type }) {
     });
   }, [publicationId]);
 
-  // The text field shows the active language version.
-  const bodyText = active === 'base' ? content : versions[active]?.content || '';
-  const titleText = active === 'base' ? title : versions[active]?.title || '';
-  const setBody = v => (active === 'base' ? setContent(v) : setVersions(m => ({ ...m, [active]: { ...m[active], content: v } })));
-  const setHead = v => (active === 'base' ? setTitle(v) : setVersions(m => ({ ...m, [active]: { ...m[active], title: v } })));
-  // Puts text at the cursor (replacing the selection) and leaves the cursor after it.
-  const insertAt = (text, { block = false, select = null } = {}) => {
-    const el = area.current;
-    const start = el ? el.selectionStart ?? bodyText.length : bodyText.length;
-    const end = el ? el.selectionEnd ?? start : start;
-    const before = bodyText.slice(0, start), after = bodyText.slice(end);
-    const pre = block && before && !before.endsWith('\n') ? '\n' : '';
-    const post = block ? '\n' : '';
-    setBody(`${before}${pre}${text}${post}${after}`);
-    const cursor = before.length + pre.length + (select ? select[1] : text.length + post.length);
-    requestAnimationFrame(() => { if (!el) return; el.focus(); el.setSelectionRange(select ? before.length + pre.length + select[0] : cursor, cursor); });
+  const base = active === 'base';
+  const shown = base ? { title, content } : versions[active] || EMPTY;
+  const setHead = v => (base ? setTitle(v) : setVersions(m => ({ ...m, [active]: { ...m[active], title: v } })));
+  const setBody = v => (base ? setContent(v) : setVersions(m => ({ ...m, [active]: { ...m[active], content: v } })));
+  const addLocale = async () => {
+    const l = await choose(LOCALES.filter(x => !versions[x]).map(x => ({ label: localeName(x), value: x })));
+    if (!l) return;
+    setVersions(m => ({ ...m, [l]: EMPTY })); setActive(l);
   };
-  // wrapMd: Bold and Title wrap the selection, or a placeholder.
-  const wrap = (left, right, placeholder) => {
-    const el = area.current;
-    const start = el?.selectionStart ?? bodyText.length, end = el?.selectionEnd ?? start;
-    const sel = bodyText.slice(start, end) || placeholder;
-    insertAt(`${left}${sel}${right}`, { select: [left.length, left.length + sel.length] });
-  };
-  // insertFile / the image picker: pictures and videos go in as one block
-  // (asking the layout when there are several), links each on their line;
-  // a daily post holds 9 pictures.
-  const insertPicks = (lines, layout) => {
-    const urls = [], links = [];
-    for (const line of lines) {
-      const m = /^!\[[^\]]*\]\(([^)\s]+)\)$/.exec(line) || /^<!--video:([^>\s]+)-->$/.exec(line);
-      if (m) urls.push(m[1]); else if (line.startsWith('[') || line.startsWith('!')) links.push(line); else urls.push(line);
-    }
-    let media = urls;
-    if (daily) {
-      const room = 9 - countMedia(content);
-      if (media.length > room) { toast(t('cloudDailyImageLimit')); media = media.slice(0, Math.max(0, room)); }
-    }
-    if (!media.length && !links.length) return;
-    if (media.length > 1 && !layout) { setDialog({ layout: [...media.map(u => (isVideoUrl(u) ? `<!--video:${u}-->` : `![](${u})`)), ...links] }); return; }
-    const blocks = [];
-    for (let i = 0; i < media.length; i += 50) blocks.push(savedImageBlock(media.slice(i, i + 50), layout || 'vertical'));
-    insertAt([...blocks, ...links].join('\n'), { block: true });
-  };
-  const pick = urls => { const which = picking; setPicking(null); if (which === 'cover') setCover(urls[0]); else insertPicks(urls); };
-  const insertLink = () => {
-    const text = linkText.trim(), url = linkUrl.trim();
-    setDialog(null);
-    if (text && url) insertAt(`[${text}](${url})`);
-  };
-  const insertQuote = async () => {
-    const link = linkUrl.trim();
-    setDialog(null);
-    if (!link) return;
-    const id = link.startsWith(POST_LINK_PREFIX) ? (/([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})/.exec(link) || [])[1] : null;
-    if (!id) { toast(t('linkFormatInvalid')); return; }
-    const { data: post, error } = await sb.from('posts').select('id,title,cover_image_url').eq('id', id).maybeSingle();
-    if (error) { toast(t('quoteArticleFailed')); return; }
-    if (!post) { toast(t('articleNotFound')); return; }
-    insertAt(postQuoteToken({ id: String(post.id), title: String(post.title ?? t('noTitle')), cover: String(post.cover_image_url ?? '') }));
-  };
-  // HashtagSuggestionMenu: while a #tag is typed (a letter after the #),
-  // existing tags show; picking one writes `#Tag ` in place.
-  const watchTag = () => {
-    const el = area.current;
-    if (!el || el.selectionStart !== el.selectionEnd) { setTags(null); return; }
-    const q = activeHashtagQuery(el.value, el.selectionStart);
-    clearTimeout(tagTimer.current);
-    if (!q || !q.query) { setTags(null); return; }
-    tagTimer.current = setTimeout(() => tagSuggestions(q.query).then(items => {
-      const now = activeHashtagQuery(area.current?.value || '', area.current?.selectionStart ?? 0);
-      if (now && now.start === q.start && now.query === q.query) setTags(items.length ? { ...q, items } : null);
-    }), 120);
-  };
-  const pickTag = tag => {
-    const el = area.current;
-    if (!tags || !el) return;
-    const caret = el.selectionStart;
-    const before = bodyText.slice(0, tags.start), after = bodyText.slice(caret);
-    const inserted = `#${tag} `;
-    setBody(`${before}${inserted}${after}`);
-    setTags(null);
-    requestAnimationFrame(() => { el.focus(); el.setSelectionRange(before.length + inserted.length, before.length + inserted.length); });
-  };
-  const addLocale = l => { if (!l || locales.includes(l)) return; setLocales(x => [...x, l]); setVersions(m => ({ ...m, [l]: m[l] || { title: '', content: '' } })); setActive(l); };
-  // _removeLocale: deleting a language takes effect at once (delete_post_translation).
+  // _removeLocale: deleting a language takes effect at once.
   const removeLocale = async l => {
-    setRemoving(null);
-    if (saved.current) {
-      const { error } = await sb.rpc('delete_post_translation', { target_post_id: id.current, target_locale: l });
+    if (!await ask({ title: t('deleteLocaleVersion'), message: t('deleteLocaleConfirm', { locale: localeName(l) }), confirmLabel: t('delete') })) return;
+    if (created.current) {
+      const { error } = await sb.rpc('delete_post_translation', { target_post_id: id, target_locale: l });
       if (error) { toast(t('deleteFailedRetry')); return; }
     }
-    setLocales(x => x.filter(y => y !== l));
+    delete published.current[l];
     setVersions(m => { const n = { ...m }; delete n[l]; return n; });
-    setLive(m => { const n = { ...m }; delete n[l]; return n; });
     if (active === l) setActive('base');
   };
-  // Only modified translations go to review with the original.
-  const translationsText = () => locales.map(l => versions[l]).filter((v, i) => v && (live[locales[i]]?.title !== v.title.trim() || live[locales[i]]?.content !== v.content.trim()))
-    .map(v => moderationText(v.title, v.content)).filter(x => x.trim()).join('\n');
-  const saveTranslations = async () => {
-    for (const l of locales) {
-      const v = versions[l] || {};
-      const head = (v.title || '').trim(), body = (v.content || '').trim();
-      if (!head && !body) continue;
-      const { error } = await sb.from('post_translations').upsert({ post_id: id.current, locale: l, title: head, content: body }, { onConflict: 'post_id,locale' });
-      if (error) throw error;
+
+  const head = daily ? '' : title.trim();
+  const body = withCovers(savedBody(content), covers);
+  const image = daily ? null : cover;
+  const translations = daily ? [] : locales.map(l => ({ locale: l, title: versions[l].title.trim(), content: savedBody(versions[l].content) }));
+  const used = [body, image, ...translations.map(v => v.content)].join('\n');
+  const uploading = usesPending(used);
+  const signature = state !== 'ready' ? null : JSON.stringify([head, body, image, tab, translations, uploading]);
+
+  // Writes it down. mode: 'auto' (leaves the status alone), 'save', 'publish'.
+  const store = async (mode, send) => {
+    const run = async request => { const { error } = await send(request); if (error) throw error; };
+    const kept = translations.filter(v => v.title || v.content);
+    if (live && mode !== 'publish') {
+      await run(sb.rpc('save_post_edit', {
+        target_post_id: id, edited_title: head, edited_content: body, edited_cover_image_url: image, edited_forum_tab_id: (daily && publicationId && tab) || null,
+        edited_translations: daily ? null : Object.fromEntries(kept.map(({ locale, ...v }) => [locale, v])),
+      }));
+      return;
     }
+    const row = {
+      title: head, content: body, cover_image_url: image, author_id: uid(), post_type: daily ? 'daily' : 'report', publication_id: publicationId || null,
+      ...(daily && publicationId ? { forum_tab_id: tab || null } : {}), status: mode === 'publish' ? 'listed' : 'delisted',
+    };
+    if (created.current) {
+      if (mode === 'auto') delete row.status;
+      await run(sb.from('posts').update(row).eq('id', id));
+    } else {
+      const { error } = await send(sb.from('posts').insert({ id, ...row }));
+      if (error && error.code !== '23505') throw error;
+      created.current = true;
+      if (publicationId) await run(sb.rpc('position_publication_post', { target_publication_id: publicationId, target_content_id: id, after_content_id: after || null }));
+      if (folder && tab === firstTab) await run(sb.rpc('place_forum_post', { target_post_id: id, target_folder_id: folder }));
+    }
+    for (const v of kept) await run(sb.from('post_translations').upsert({ post_id: id, ...v }, { onConflict: 'post_id,locale' }));
   };
+  const autosave = useAutosave(signature, async leaving => {
+    if ((!head && !body) || (live && !daily)) return;
+    await store('auto', request => asDraft(leaving ? untilSent(request) : request));
+  });
 
   const write = async publish => {
     if (busy) return;
-    const head = daily ? '' : title.trim();
-    const body = content.trim();
+    if (live && !daily) { toast(t('publishedReportCannotModify')); return; }
     if (!head && !body) { toast(t('fillTitleOrContent')); return; }
     if (publish && !daily && !head) { toast(t('publishNeedTitle')); return; }
+    if (publish && pluginUnfinished(body)) { toast(t('pluginUnfinished')); return; }
     setBusy(true);
+    const leave = () => { autosave.stop(); if (publicationId) goBack(`/publication/${publicationId}`); else go(`/user/${uid()}`); };
+    // Pictures on their way: kept as a draft, the editor closes, and it is
+    // listed when they have arrived.
+    let notice = null;
     try {
-      const row = {
-        title: head, content: body, cover_image_url: daily ? null : cover, author_id: uid(),
-        status: publish ? 'listed' : 'delisted', post_type: daily ? 'daily' : 'report', publication_id: publicationId || null,
-        ...(daily && publicationId ? { forum_tab_id: tab || null } : {}),
-      };
-      const fresh = !saved.current;
-      if (fresh) {
-        const { error } = await sb.from('posts').insert({ id: id.current, ...row });
-        if (error && error.code !== '23505') throw error;
-        if (publicationId) await sb.rpc('position_publication_post', { target_publication_id: publicationId, target_content_id: id.current, after_content_id: after || null });
-      } else {
-        const { error } = await sb.from('posts').update(row).eq('id', id.current);
-        if (error) throw error;
+      await autosave.idle();
+      if (!publish) {
+        await store('save', asDraft);
+        autosave.markSaved(signature);
+        toast(t('savedToDrafts'));
+        return;
       }
-      saved.current = true;
-      if (!daily) await saveTranslations();
-      if (!publish) { toast(t('savedToDrafts')); setBusy(false); return; }
-      const { data } = await sb.from('posts').select('status').eq('id', id.current).maybeSingle();
+      if (uploading) {
+        await store('auto', asDraft);
+        notice = editorClosed(used);
+        leave();
+        await stored(used); // also what only a language version uses
+      }
+      await store('publish', notice ? untilSent : request => request);
+      const { data } = await sb.from('posts').select('status').eq('id', id).maybeSingle();
       const waiting = data?.status !== 'listed';
       if (waiting) {
-        const value = [moderationText(head, body), daily ? '' : translationsText()].filter(x => x.trim()).join('\n');
-        sb.functions.invoke('moderate-content', { body: { kind: 'text', value, post_id: id.current, context: daily ? 'daily_post' : 'report_post' } }).catch(() => {});
+        // Only modified translations go to review with the original.
+        const changed = translations.filter(v => { const p = published.current[v.locale]; return !p || p.title.trim() !== v.title || savedBody(p.content) !== v.content; });
+        const value = [[head, body], ...changed.map(v => [v.title, v.content])].map(([a, b]) => moderationText(a, b)).filter(x => x.trim()).join('\n');
+        sb.functions.invoke('moderate-content', { body: { kind: 'text', value, post_id: id, context: daily ? 'daily_post' : 'report_post' } }).catch(() => {});
       }
-      toast(t(waiting ? 'submittedReview' : 'publishSuccess'));
       clearTagCache();
-      if (publicationId) history.back(); else go(`/user/${uid()}`);
+      if (notice) { notice.done(); return; }
+      toast(t(waiting ? 'submittedReview' : 'publishSuccess'));
+      leave();
     } catch (error) {
-      toast(restrictionMessage(error) || t(publish ? 'publishRetry' : 'saveRetry'));
-      setBusy(false);
-    }
+      const message = restrictionMessage(error) || t(publish ? 'publishRetry' : 'saveRetry');
+      if (notice) notice.failed(message); else toast(message);
+    } finally { setBusy(false); }
   };
 
-  if (loading) return <div class="page-loading"><span class="spinner" /></div>;
+  if (state === 'failed') return <div class="empty">{t('loadFailed')}<div class="retry"><button class="capsule" onClick={() => { setState('loading'); load(); }}>{t('retryAction')}</button></div></div>;
+  if (state === 'loading') return <div class="page-loading"><span class="spinner" /></div>;
   return (
     <div class="write-page">
-      <h1 class="page-title">{t(daily ? 'writeDaily' : 'writeReport')}</h1>
-      {tabs && (
-        <div class="write-tab"><select value={tab} onChange={e => setTab(e.currentTarget.value)}>{tabs.map(x => <option key={x.id} value={x.id}>{x.title || t('feedAll')}</option>)}</select></div>
+      {daily && (
+        <div class="write-head">
+          <h1>{t('writeDaily')}</h1>
+          {tabs && <label class="write-tab"><select value={tab} onChange={e => setTab(e.currentTarget.value)}>{tabs.map(x => <option key={x.id} value={x.id}>{x.title || t('feedAll')}</option>)}</select></label>}
+          <VersionHistory type="post" id={draftId} onRestore={v => { setContent(editorBody(v.content)); setCovers(coversOf(v.content)); setRestored(n => n + 1); }} />
+        </div>
       )}
       {!daily && (
-        <button class={`cover-box${cover ? ' has' : ''}`} onClick={() => setPicking('cover')}>
-          {cover ? <img src={cover} alt="" /> : <span>{t('clickUploadCover')}</span>}
+        <button type="button" class={`cover-box${cover ? ' has' : ''}`} onClick={() => setPicking(true)}>
+          {cover ? <img src={currentUrl(cover)} alt="" /> : <span>{t('clickUploadCover')}</span>}
         </button>
       )}
       {!daily && (
         <div class="write-locales">
-          <select class="locale-add" value="" onChange={e => addLocale(e.currentTarget.value)}>
-            <option value="">{t('addLocaleVersion')}</option>
-            {LOCALES.filter(l => !locales.includes(l)).map(l => <option key={l} value={l}>{localeName(l)}</option>)}
-          </select>
-          {locales.length > 0 && <button class="link plain" onClick={() => setManaging(!managing)}>{t(managing ? 'cancel' : 'manage')}</button>}
+          <button type="button" disabled={locales.length === LOCALES.length} onClick={addLocale}>{t('addLocaleVersion')}<Icon name="arrowDropDown" size={18} /></button>
+          {locales.length > 0 && <button type="button" onClick={() => setManaging(!managing)}>{t(managing ? 'cancel' : 'manage')}</button>}
         </div>
       )}
       {!daily && locales.length > 0 && (
@@ -279,53 +234,18 @@ export default function Write({ type }) {
           {['base', ...locales].map(l => (
             <span key={l} class={`locale-tab${active === l ? ' on' : ''}`} onClick={() => setActive(l)}>
               {l === 'base' ? t('originalVersionLabel') : localeName(l)}
-              {managing && l !== 'base' && <button aria-label={t('delete')} onClick={e => { e.stopPropagation(); setRemoving(l); }}>×</button>}
+              {managing && l !== 'base' && <button type="button" aria-label={t('delete')} onClick={e => { e.stopPropagation(); removeLocale(l); }}><Icon name="close" size={14} /></button>}
             </span>
           ))}
         </div>
       )}
-      {!daily && <input class="write-title" value={titleText} maxLength={200} placeholder={t('fillTitle')} onInput={e => setHead(e.currentTarget.value)} />}
-      <div class="write-body-wrap">
-        <textarea ref={area} class="write-body" value={bodyText} placeholder={t('markdownBody')}
-          onInput={e => { setBody(e.currentTarget.value); watchTag(); }} onKeyUp={watchTag} onClick={watchTag} onBlur={() => setTimeout(() => setTags(null), 150)} />
-        {tags && (
-          <div class="tag-menu">{tags.items.map(it => (
-            <button key={it.tag} onMouseDown={e => e.preventDefault()} onClick={() => pickTag(it.tag)}>{it.tag}<small>{it.count}</small></button>
-          ))}</div>
-        )}
-      </div>
-      <div class="write-tools">
-        <button class="pill-btn ghost" onClick={() => wrap('**', '**', t('boldText'))}>{t('bold')}</button>
-        <button class="pill-btn ghost" onClick={() => wrap('\n## ', '\n', t('title'))}>{t('title')}</button>
-        <button class="pill-btn ghost" onClick={() => { setLinkUrl(''); setDialog('quote'); }}>{t('quote')}</button>
-        <button class="pill-btn ghost" onClick={() => { const el = area.current; setLinkText(el ? bodyText.slice(el.selectionStart, el.selectionEnd) : ''); setLinkUrl('https://'); setDialog('link'); }}>{t('link')}</button>
-        <button class="pill-btn ghost" onClick={() => setPicking('body')}>{t('uploadImage')}</button>
-        <button class="pill-btn ghost" onClick={() => setPicking('file')}>{t('insertFileAction')}</button>
-        <span class="spacer" />
-        <button class="pill-btn ghost" disabled={busy} onClick={() => write(false)}>{t('save')}</button>
-        <button class="pill-btn solid" disabled={busy} onClick={() => write(true)}>{t('publish')}</button>
-      </div>
-      {picking === 'file' && <CloudFilePicker onClose={() => setPicking(null)} onPick={pick} />}
-      {picking && picking !== 'file' && <CloudPicker max={picking === 'cover' ? 1 : 9} onClose={() => setPicking(null)} onPick={pick} />}
-      {dialog === 'link' && (
-        <Sheet title={t('insertLink')} onClose={() => setDialog(null)} onConfirm={insertLink}>
-          <div class="form-fields flush">
-            <Field label="" value={linkText} onInput={setLinkText} placeholder={t('displayText')} />
-            <Field label="" type="url" value={linkUrl} onInput={setLinkUrl} placeholder={t('link')} />
-          </div>
-        </Sheet>
-      )}
-      {dialog === 'quote' && (
-        <Sheet title={t('quotedArticle')} onClose={() => setDialog(null)} onConfirm={insertQuote}>
-          <div class="form-fields flush"><Field label="" type="url" value={linkUrl} onInput={setLinkUrl} placeholder={t('inputArticleLink')} /></div>
-        </Sheet>
-      )}
-      {dialog?.layout && <LayoutSheet onClose={() => setDialog(null)} onPick={layout => { const lines = dialog.layout; setDialog(null); insertPicks(lines, layout); }} />}
-      {removing && (
-        <Sheet title={t('deleteLocaleVersion')} onClose={() => setRemoving(null)} onConfirm={() => removeLocale(removing)} confirmLabel={t('delete')}>
-          <p>{t('deleteLocaleConfirm', { locale: localeName(removing) })}</p>
-        </Sheet>
-      )}
+      {!daily && <input class="write-title" value={shown.title} maxLength={200} placeholder={t('fillTitle')} onInput={e => setHead(e.currentTarget.value)} />}
+      <BodyEditor key={`${active}${restored}`} value={shown.content} onChange={setBody} limit={daily ? 9 : null} allowed={base ? null : new Set(editorImages(content))}
+        actions={<>
+          <button type="button" class="pill-btn black" disabled={busy} onClick={() => write(true)}>{t(daily ? 'bringOnlineAction' : 'publish')}</button>
+          <button type="button" class="pill-btn outline" disabled={busy} onClick={() => write(false)}>{t('save')}</button>
+        </>} />
+      {picking && <CloudPicker only="images" max={1} onClose={() => setPicking(false)} onPick={([item]) => { setPicking(false); setCover(item.url); }} />}
     </div>
   );
 }

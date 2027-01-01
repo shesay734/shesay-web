@@ -1,20 +1,25 @@
 import { t } from '../i18n.js';
 import { toast } from '../ui.js';
 import { sheet } from './dialogs.jsx';
-import { uploadAny, cloudError, sha256Of, findDuplicate, rememberSha, isImageFile, MAX_IMAGE_BYTES, MAX_FILE_BYTES } from '../cloud.js';
+import { PendingUpload } from '../pendingUploads.js';
+import {
+  uploadImage, uploadFile, share, shareUrl, publicUrl, newImagePath, newVideoPath, newFilePath, newShareToken, cloudError, sha256Of, findDuplicate,
+  rememberSha, isImageFile, isVideoName, isPlayableVideoName, COMPRESSED_IMAGE_BYTES, MAX_IMAGE_BYTES, MAX_FILE_BYTES,
+} from '../cloud.js';
 
-// The app's Cloud Service upload steps (media_library_page.dart
-// _uploadImageBytes / _uploadVideos / _uploadPlainFiles), shared by the
-// Cloud Service page and the pickers:
-// 1. "This content already exists in Cloud Service. Continue uploading?"
+// The app's Cloud Service upload steps (media_library_page.dart _startImages
+// / _startVideos / _startFiles), shared by the Cloud Service page and the
+// picker:
+// 1. "Auto-compress images?" once for the photos: Compress makes each one of
+//    1 MB or more a JPEG under 1 MB, Original keeps them (20 MB limit);
+//    closing the dialog uploads no photos.
+// 2. "This content already exists in Cloud Service. Continue uploading?"
 //    for each file the user already has (same SHA-256): Cancel skips it,
 //    Continue uploads it, "Click to jump to duplicate file" skips it and
 //    shows the folder holding it (onJump).
-// 2. "Auto-compress images?" once for the photos: Compress makes each one
-//    of 1 MB or more a JPEG under 1 MB, Original keeps them (20 MB limit);
-//    closing the dialog uploads no photos.
-// 3. Size and free-space checks, then the upload; the hash is remembered on
-//    each new file so the next upload of it is caught.
+// 3. Size and free-space checks. From then on every file has its address and
+//    can be used (onStarted) while they are sent one after another; the hash
+//    is remembered on each stored file so its next upload is caught.
 // Videos: the app also asks "Auto-compress videos?", but a browser can't
 // re-encode a video, so the website uploads the original without asking.
 
@@ -44,44 +49,86 @@ const askCompress = () => sheet(done => (
   </div>
 ));
 
-// Returns the stored file rows. onBusy(true) once the questions are done.
-export async function uploadPicked(list, { folder = null, freeBytes = Infinity, onJump, onBusy } = {}) {
-  const images = list.filter(isImageFile);
-  const others = list.filter(f => !images.includes(f));
-  if (others.some(f => f.size > MAX_FILE_BYTES)) { toast(t('cloudFileTooLarge')); return []; }
+// The new files of `list`, each with its hash.
+async function newOnes(list, onJump) {
   const keep = [];
-  for (const file of [...images, ...others]) {
-    const sha = await sha256Of(file);
-    const existing = await findDuplicate(sha).catch(() => null);
-    if (existing) {
-      const choice = await askDuplicate();
-      if (choice === 'jump') { onJump?.(existing.folder_id || null); continue; }
-      if (choice !== 'continue') continue;
-    }
-    keep.push({ file, sha });
+  const hashes = await Promise.all(list.map(sha256Of));
+  for (const [i, file] of list.entries()) {
+    const existing = await findDuplicate(hashes[i]).catch(() => null);
+    const choice = existing ? await askDuplicate() : 'continue';
+    if (choice === 'jump') onJump?.(existing.folder_id || null);
+    if (choice === 'continue') keep.push({ file, sha: hashes[i] });
   }
-  let photos = keep.filter(k => images.includes(k.file));
-  const rest = keep.filter(k => !images.includes(k.file));
-  let compress = false;
-  if (photos.length) {
-    const answer = await askCompress();
-    if (answer === null) photos = [];
-    else if (!answer && photos.some(k => k.file.size > MAX_IMAGE_BYTES)) { toast(t('cloudFileTooLarge')); photos = []; }
-    else compress = answer;
-  }
-  if (rest.length && rest.reduce((sum, k) => sum + k.file.size, 0) > freeBytes) { toast(t('cloudStorageFull')); return []; }
-  const work = [...photos, ...rest];
-  if (!work.length) return [];
-  onBusy?.(true);
-  const stored = [];
-  let error = null;
-  for (const { file, sha } of work) {
-    try {
-      const row = await uploadAny(file, folder, { compress: compress && images.includes(file) });
-      if (row) { stored.push(row); rememberSha(row, sha); }
-    } catch (e) { error = error || e; }
-  }
-  if (error) toast(t(cloudError(error)));
-  return stored;
+  return keep;
 }
 
+const remembering = (sha, sent) => sent.then(row => { rememberSha(row, sha); return row; });
+const common = (file, folderId) => ({ name: file.name || '', size: file.size, folderId });
+
+function photoUpload({ file, sha }, compress, folderId) {
+  const path = newImagePath(file, compress);
+  return new PendingUpload({
+    ...common(file, folderId), kind: 'photo', url: publicUrl('image-post', path), preview: URL.createObjectURL(file),
+    send: again => remembering(sha, uploadImage(file, { path, compress, again, folderId })),
+  });
+}
+function videoUpload({ file, sha }, folderId) {
+  const path = newVideoPath(file.name);
+  return new PendingUpload({
+    ...common(file, folderId), kind: 'video', url: publicUrl('image-post', path), preview: URL.createObjectURL(file),
+    send: again => remembering(sha, uploadFile(file, { path, again, folderId })),
+  });
+}
+function fileUpload({ file, sha }, folderId) {
+  const path = newFilePath(file.name || 'file'), token = newShareToken();
+  const upload = new PendingUpload({
+    ...common(file, folderId), kind: 'file', url: shareUrl(token),
+    send: async again => {
+      upload.row ||= await remembering(sha, uploadFile(file, { path, again, folderId }));
+      if (upload.inserted) await share([upload.row.id], [], { token, forText: true });
+      return upload.row;
+    },
+  });
+  upload.shareToken = token;
+  return upload;
+}
+
+// Resolves when everything was sent.
+export async function uploadPicked(list, { folder = null, freeBytes = Infinity, onJump, onStarted } = {}) {
+  const images = list.filter(isImageFile);
+  const videos = list.filter(f => !images.includes(f) && isVideoName(f.name));
+  const others = list.filter(f => !images.includes(f) && !videos.includes(f));
+  const started = [];
+  let room = freeBytes;
+  const fits = (sizes, largest) => {
+    const total = sizes.reduce((sum, size) => sum + size, 0);
+    const problem = sizes.some(size => size > largest) ? 'cloudFileTooLarge' : total > room ? 'cloudStorageFull' : null;
+    if (problem) toast(t(problem)); else room -= total;
+    return !problem;
+  };
+  const start = uploads => { started.push(...uploads); if (uploads.length) onStarted?.(uploads); };
+  if (images.length) {
+    const compress = await askCompress();
+    if (compress !== null) {
+      const keep = await newOnes(images, onJump);
+      const sizes = keep.map(k => (compress ? Math.min(k.file.size, COMPRESSED_IMAGE_BYTES) : k.file.size));
+      if (fits(sizes, MAX_IMAGE_BYTES)) start(keep.map(k => photoUpload(k, compress, folder)));
+    }
+  }
+  const playable = videos.filter(f => isPlayableVideoName(f.name));
+  if (playable.length < videos.length) toast(t('cloudVideoFormatNotSupported'));
+  if (others.length || playable.length) {
+    const keep = await newOnes([...others, ...playable], onJump);
+    if (fits(keep.map(k => k.file.size), MAX_FILE_BYTES)) start(keep.map(k => (others.includes(k.file) ? fileUpload : videoUpload)(k, folder)));
+  }
+  // Marked as on their way at once, then sent one after another.
+  let before = Promise.resolve(), error = null;
+  for (const upload of started) {
+    const send = upload.send, turn = before;
+    let waiting = true;
+    upload.send = async again => { if (waiting) { await turn; waiting = false; } return send(again); };
+    before = upload.store().catch(e => { error ||= e; });
+  }
+  await before;
+  if (error) toast(t(cloudError(error)));
+}

@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'preact/hooks';
+import { goBack } from '../router.js';
 import { t } from '../i18n.js';
 import { sb, uid } from '../sb.js';
 import { toast } from '../ui.js';
@@ -71,7 +72,7 @@ export default function ContentAppeal({ messageId }) {
         await markPending();
       }
       toast(t('contentAppealSubmitted'));
-      history.back();
+      goBack('/notifications');
     } finally {
       setBusy(false);
     }

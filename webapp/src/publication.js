@@ -52,3 +52,21 @@ export async function setBookmark(id, on) {
     : await tracks.delete().eq('user_id', uid).eq('post_id', id);
   return !error;
 }
+
+// purchased_contents.dart: what this reader has bought here (single items,
+// folders, a monthly plan's unlocked items, or the whole publication).
+export async function loadPurchased(id) {
+  const uid = session()?.user?.id;
+  if (!uid) return () => false;
+  const [items, whole, monthly] = await Promise.all([
+    sb.from('content_purchases').select('content_id').eq('purchaser_id', uid).eq('publication_id', id).is('revoked_at', null),
+    sb.from('publication_subscriptions').select('publication_id').eq('subscriber_id', uid).eq('publication_id', id).is('refunded_at', null).limit(1),
+    sb.rpc('get_my_monthly_unlocked_content_ids', { target_publication_id: id }),
+  ]);
+  const ids = new Set([
+    ...(items.data || []).map(r => String(r.content_id)),
+    ...(Array.isArray(monthly.data) ? monthly.data : []).filter(Boolean).map(v => String(typeof v === 'object' ? Object.values(v)[0] : v)),
+  ]);
+  const all = (whole.data || []).length > 0;
+  return item => ids.has(String(item.id)) || (all && (item.is_paid === true || item.updates_paid === true));
+}

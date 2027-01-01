@@ -4,12 +4,10 @@ import { sb } from '../sb.js';
 import { relativeTime, previewText } from '../format.js';
 import { currentUrl } from '../media.js';
 import { Icon } from '../icons.jsx';
-import { loadHomeSections, sectionsAbove } from '../homeSections.js';
 
 // newsstand_page.dart: Recommended, Latest (newest posts and chapters inside
 // listed publications), then one row of covers per publication type, whose
-// arrow lists every publication of that type; custom sections from SheAdmin
-// sit above the built-in section they name.
+// arrow lists every publication of that type.
 // l10n: novel reportCollection imageCollection forum
 const TYPES = [['novel', 'novel'], ['report_collection', 'reportCollection'], ['gallery', 'imageCollection'], ['forum', 'forum']];
 const TYPE_ICON = { novel: 'book', forum: 'forum', gallery: 'image', report_collection: 'books' };
@@ -40,47 +38,13 @@ export function Cover({ pub }) {
   );
 }
 
-const bg = url => (url ? { backgroundImage: `url("${currentUrl(url).replace(/"/g, '%22')}")` } : null);
-const coverUrl = pub => (pub.cover_image_url && !pub.cover_image_deleted ? currentUrl(pub.cover_image_url) : null);
-
-// A custom section in its SheAdmin style: carousel, grid (6 covers),
-// large_card (background, cover, title, subtitle) or showcase (one card
-// with its own title and four covers).
-function CustomSection({ section, byId }) {
-  const entries = section.items.map(item => [item, byId.get(item.targetId)]).filter(([, pub]) => pub);
-  if (!entries.length) return null;
-  const pubs = entries.map(([, pub]) => pub);
-  let body;
-  if (section.style === 'grid') body = <div class="cover-grid">{pubs.slice(0, 6).map(p => <Cover key={p.id} pub={p} />)}</div>;
-  else if (section.style === 'large_card') {
-    body = (
-      <div class="large-cards">{entries.map(([item, pub]) => (
-        <a key={pub.id} class="large-card" href={openPub(pub)} style={bg(item.backgroundUrl || pub.background_image_url)}>
-          <span class="large-card-cover">{coverUrl(pub) && <img src={coverUrl(pub)} alt="" loading="lazy" />}</span>
-          <span class="large-card-text"><strong>{pub.title}</strong>{(item.subtitle || pub.summary) && <span>{item.subtitle || pub.summary}</span>}</span>
-        </a>
-      ))}</div>
-    );
-  } else if (section.style === 'showcase') {
-    body = (
-      <div class="showcase">
-        <div class="showcase-card" style={bg(section.backgroundUrl)}>{section.cardTitle && <strong>{section.cardTitle}</strong>}</div>
-        <div class="showcase-covers">{pubs.slice(0, 4).map(p => <a key={p.id} href={openPub(p)} class="cover-img">{coverUrl(p) ? <img src={coverUrl(p)} alt="" loading="lazy" /> : <span class="cover-empty">{p.title}</span>}</a>)}</div>
-      </div>
-    );
-  } else body = <div class="cover-row">{pubs.slice(0, 6).map(p => <Cover key={p.id} pub={p} />)}</div>;
-  return <section class="shelf-section">{section.title.trim() && <h3 class="section-title">{section.title}</h3>}{body}</section>;
-}
-
 export default function Shelf() {
   const [pubs, setPubs] = useState(null);
   const [latest, setLatest] = useState([]);
   const [failed, setFailed] = useState(false);
   const [page, setPage] = useState(0);
-  const [sections, setSections] = useState([]);
   const [recommendOrder, setRecommendOrder] = useState(new Map());
   useEffect(() => {
-    loadHomeSections('bookshelf').then(setSections);
     (async () => {
       const { data, error } = await sb.rpc('get_newsstand_bundle', { target_latest_count: 0 });
       if (error) { setFailed(true); return; }
@@ -107,25 +71,18 @@ export default function Shelf() {
   if (failed) return <p class="empty">{t('dataLoadFailed')}</p>;
   if (!pubs) return <div class="page-loading"><span class="spinner" /></div>;
   const pages = Math.ceil(latest.length / 3);
-  const byId = new Map(pubs.map(p => [String(p.id), p]));
-  const custom = anchor => sectionsAbove(sections, anchor).map(sec => <CustomSection key={sec.id} section={sec} byId={byId} />);
   // Item 125: Recommended leaves out what the sections below already show.
-  const below = new Set([
-    ...TYPES.flatMap(([type]) => pubs.filter(p => p.publication_type === type).slice(0, 6).map(p => String(p.id))),
-    ...sections.flatMap(sec => sec.items.map(i => i.targetId)),
-  ]);
+  const below = new Set(TYPES.flatMap(([type]) => pubs.filter(p => p.publication_type === type).slice(0, 6).map(p => String(p.id))));
   const recommended = pubs.filter(p => recommendOrder.has(String(p.id)) && !below.has(String(p.id)))
     .sort((a, b) => recommendOrder.get(String(a.id)) - recommendOrder.get(String(b.id)));
   return (
     <div class="shelf">
-      {custom('recommended')}
       {recommended.length > 0 && (
         <section class="shelf-section">
           <h3 class="section-title">{t('recommend')}</h3>
           <div class="cover-row">{recommended.slice(0, 6).map(p => <Cover key={p.id} pub={p} />)}</div>
         </section>
       )}
-      {custom('latest')}
       {latest.length > 0 && (
         <section class="latest">
           <h3 class="section-title">{t('latest')}</h3>
@@ -142,19 +99,13 @@ export default function Shelf() {
       )}
       {TYPES.map(([type, label]) => {
         const items = pubs.filter(p => p.publication_type === type).slice(0, 6);
-        return (
-          <div key={type}>
-            {custom(type)}
-            {items.length > 0 && (
-              <section class="shelf-section">
-                <a class="section-title section-more" href={`#/shelf/${type}`}>{t(label)}<span class="more-arrow"><Icon name="chevronRight" size={18} color="#757575" /></span></a>
-                <div class="cover-row">{items.map(p => <Cover key={p.id} pub={p} />)}</div>
-              </section>
-            )}
-          </div>
+        return items.length > 0 && (
+          <section class="shelf-section" key={type}>
+            <a class="section-title section-more" href={`#/shelf/${type}`}>{t(label)}<span class="more-arrow"><Icon name="chevronRight" size={18} color="#757575" /></span></a>
+            <div class="cover-row">{items.map(p => <Cover key={p.id} pub={p} />)}</div>
+          </section>
         );
       })}
-      {custom('end')}
     </div>
   );
 }

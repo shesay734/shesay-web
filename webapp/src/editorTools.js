@@ -42,14 +42,20 @@ export const clearTagCache = () => cache.clear();
 export const isVideoUrl = url => /\.(mp4|m4v|mov|webm)(\?|#|$)/i.test(url);
 export function savedImageBlock(urls, layout) {
   const lines = urls.map(u => (isVideoUrl(u) ? `<!--video:${u}-->` : `![](${u})`)).join('\n');
-  return layout === 'vertical' || urls.length < 2 ? lines : `<!--images:${layout}-->\n${lines}\n<!--/images-->`;
+  return layout === 'vertical' ? lines : `<!--images:${layout}-->\n${lines}\n<!--/images-->`;
 }
-// Pictures already in a body (for the daily post's 9-picture limit).
-export const countMedia = text => (text.match(/!\[[^\]]*\]\([^)]+\)|<!--video:[^>\s]+-->/g) || []).length;
+export const mediaMarkdown = url => savedImageBlock([url], 'vertical');
 
 // insertPostQuote: an in-app article link (https://shesayllc.com/post.html?id=…)
 // becomes a quote card token with the post's id, title and cover.
 export const POST_LINK_PREFIX = 'https://shesayllc.com/post.html?id=';
+export function readPostQuote(encoded) {
+  try {
+    const b64 = encoded.replace(/-/g, '+').replace(/_/g, '/');
+    const bytes = Uint8Array.from(atob(b64 + '='.repeat((4 - (b64.length % 4)) % 4)), c => c.charCodeAt(0));
+    return JSON.parse(new TextDecoder().decode(bytes)) || {};
+  } catch (_) { return {}; }
+}
 export function postQuoteToken(data) {
   const bytes = new TextEncoder().encode(JSON.stringify(data));
   let bin = '';
@@ -60,7 +66,7 @@ export function postQuoteToken(data) {
 // post_hashtags.dart hashtagsIn / originalHashtag: the tags of a text in
 // reading order, and the author's own tag behind one a translation changed
 // (#地震 → #earthquake): the one at the same place in the original.
-const HASHTAG_RE = /(?<![A-Za-z0-9_#＃&/\\])[#＃]([\p{L}\p{N}\p{M}_]+(?:-[\p{L}\p{N}\p{M}_]+)*)/gu;
+export const HASHTAG_RE = /(?<![A-Za-z0-9_#＃&/\\])[#＃]([\p{L}\p{N}\p{M}_]+(?:-[\p{L}\p{N}\p{M}_]+)*)/gu;
 export const hashtagsIn = text => [...String(text || '').matchAll(HASHTAG_RE)].map(m => m[1]).filter(tag => !/^[0-9_-]+$/.test(tag));
 export function originalHashtag(tapped, shown, original) {
   const originals = hashtagsIn(original);

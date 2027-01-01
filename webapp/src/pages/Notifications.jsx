@@ -39,8 +39,9 @@ async function openPost(m) {
   const { data, error } = await sb.from('reader_post_view').select('id,post_type').eq('id', id).maybeSingle();
   if (error) { toast(t('loadFailed')); return; }
   if (data && data.post_type !== 'publication') { go(`/post/${id}`); return; }
-  const chapter = m.action_payload?.chapter_id;
-  go(chapter ? `/publication/${id}/chapter/${chapter}?type=novel` : `/publication/${id}`);
+  // A comment on a paragraph opens that paragraph's comments.
+  const { chapter_id: chapter, paragraph } = m.action_payload || {};
+  go(chapter ? `/publication/${id}/chapter/${chapter}?type=novel${paragraph == null ? '' : `&paragraph=${paragraph}`}` : `/publication/${id}`);
 }
 
 // _openSystemAction: where an alert leads. Notices about subscriptions,

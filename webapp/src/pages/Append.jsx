@@ -1,81 +1,83 @@
 import { useEffect, useRef, useState } from 'preact/hooks';
-import { hashQuery } from '../router.js';
+import { hashQuery, go } from '../router.js';
 import { t } from '../i18n.js';
-import { sb, uid } from '../sb.js';
-import { CloudPicker } from '../components/CloudPicker.jsx';
-import { CloudFilePicker } from '../components/CloudFilePicker.jsx';
+import { sb, uid, lostUploadsKnown } from '../sb.js';
+import { asDraft, untilSent, usesPending } from '../pendingUploads.js';
+import { editorClosed } from '../uploadNotice.js';
+import { useAutosave } from '../autosave.js';
+import { useUploads } from '../components/cloudItems.jsx';
+import { BodyEditor } from '../components/BodyEditor.jsx';
+import { editorBody, savedBody, pluginUnfinished } from '../editorFormat.js';
 import { toast } from '../ui.js';
 import { restrictionMessage } from '../restrictions.js';
 
 // append_editor_page.dart: a follow-up to the author's own report. Save
 // keeps it in Drafts and stays here; Bring online lists it and starts the
-// same review as the app.
+// same review as the app. ?update= opens a follow-up from Drafts.
 // l10n: updateSubmitted savedToDrafts
 export default function Append({ postId }) {
-  const [content, setContent] = useState('');
-  const [picking, setPicking] = useState(false);
-  const [busy, setBusy] = useState(false);
-  const area = useRef(null);
-  // Made here once: a second tap hits the same record, never a second update.
-  const newId = useRef(crypto.randomUUID());
-  // ?update= opens a follow-up draft from Drafts.
   const draft = hashQuery().get('update');
-  const saved = useRef(draft);
-  const [loading, setLoading] = useState(!!draft);
-  useEffect(() => {
-    if (!draft) return;
-    sb.from('post_updates').select('content').eq('id', draft).maybeSingle().then(({ data }) => { setContent(data?.content || ''); setLoading(false); });
-  }, []);
+  const id = useRef(draft || crypto.randomUUID()).current;
+  const created = useRef(!!draft);
+  const [content, setContent] = useState('');
+  const [state, setState] = useState(draft ? 'loading' : 'ready');
+  const [busy, setBusy] = useState(false);
+  useUploads();
+  const load = () => Promise.all([sb.from('post_updates').select('content').eq('id', draft).maybeSingle(), lostUploadsKnown()]).then(([{ data }]) => {
+    if (!data) { setState('failed'); return; }
+    setContent(editorBody(data.content)); setState('ready');
+  });
+  useEffect(() => { if (draft) load(); }, []);
 
-  const insertImages = urls => {
-    setPicking(false);
-    const el = area.current;
-    const at = el ? el.selectionStart ?? content.length : content.length;
-    const block = urls.map(u => (u.startsWith('![') || u.startsWith('[') ? u : `![](${u})`)).join('\n');
-    const before = content.slice(0, at), after = content.slice(at);
-    setContent(`${before}${before && !before.endsWith('\n') ? '\n' : ''}${block}\n${after}`);
+  const body = savedBody(content);
+  const uploading = usesPending(body);
+  const signature = state === 'ready' ? `${uploading}${body}` : null;
+  const store = async (mode, send) => {
+    const status = mode === 'publish' ? 'listed' : 'delisted';
+    const { error } = await send(created.current
+      ? sb.from('post_updates').update({ content: body, ...(mode === 'auto' ? {} : { status }) }).eq('id', id)
+      : sb.from('post_updates').insert({ id, post_id: postId, content: body, status, author_id: uid() }));
+    if (error && error.code !== '23505') throw error;
+    created.current = true;
   };
+  const autosave = useAutosave(signature, async leaving => { if (body) await store('auto', request => asDraft(leaving ? untilSent(request) : request)); });
 
   const save = async publish => {
     if (busy) return;
-    const text = content.trim();
-    if (!text) { toast(t('enterContent')); return; }
+    if (!body) { toast(t('enterContent')); return; }
+    if (publish && pluginUnfinished(body)) { toast(t('pluginUnfinished')); return; }
     setBusy(true);
+    const leave = () => { autosave.stop(); go(`/post/${postId}`); };
+    let notice = null;
     try {
-      const status = publish ? 'listed' : 'delisted';
-      const id = saved.current || newId.current;
-      if (saved.current) {
-        const { error } = await sb.from('post_updates').update({ content: text, status }).eq('id', id);
-        if (error) throw error;
-      } else {
-        const { error } = await sb.from('post_updates').insert({ id, post_id: postId, content: text, status, author_id: uid() });
-        if (error && error.code !== '23505') throw error;
-        if (!publish) saved.current = id;
+      await autosave.idle();
+      if (!publish) {
+        await store('save', asDraft);
+        autosave.markSaved(signature);
+        toast(t('savedToDrafts'));
+        return;
       }
-      if (publish) sb.functions.invoke('moderate-content', { body: { kind: 'text', update_id: id } }).catch(() => {});
-      toast(t(publish ? 'updateSubmitted' : 'savedToDrafts'));
-      if (publish) location.hash = `/post/${postId}`;
+      if (uploading) { await store('auto', asDraft); notice = editorClosed(body); leave(); }
+      await store('publish', notice ? untilSent : request => request);
+      sb.functions.invoke('moderate-content', { body: { kind: 'text', update_id: id } }).catch(() => {});
+      if (notice) { notice.done(); return; }
+      toast(t('updateSubmitted'));
+      leave();
     } catch (error) {
-      toast(restrictionMessage(error) || t('saveFailed'));
-    } finally {
-      setBusy(false);
-    }
+      if (notice) notice.failed(restrictionMessage(error) || t('publishRetry')); else toast(restrictionMessage(error) || t('saveFailed'));
+    } finally { setBusy(false); }
   };
 
-  if (loading) return <div class="page-loading"><span class="spinner" /></div>;
+  if (state === 'failed') return <div class="empty">{t('loadFailed')}<div class="retry"><button class="capsule" onClick={() => { setState('loading'); load(); }}>{t('retryAction')}</button></div></div>;
+  if (state === 'loading') return <div class="page-loading"><span class="spinner" /></div>;
   return (
     <div class="write-page">
-      <h1 class="page-title">{t('append')}</h1>
-      <textarea ref={area} class="write-body" value={content} placeholder={t('markdownBody')} onInput={e => setContent(e.currentTarget.value)} />
-      <div class="write-tools">
-        <button class="pill-btn ghost" onClick={() => setPicking(true)}>{t('uploadImage')}</button>
-        <button class="pill-btn ghost" onClick={() => setPicking('file')}>{t('insertFileAction')}</button>
-        <span class="spacer" />
-        <button class="pill-btn ghost" disabled={busy} onClick={() => save(false)}>{t('save')}</button>
-        <button class="pill-btn solid" disabled={busy} onClick={() => save(true)}>{t('bringOnlineAction')}</button>
-      </div>
-      {picking === 'file' && <CloudFilePicker onClose={() => setPicking(false)} onPick={insertImages} />}
-      {picking === true && <CloudPicker max={9} onClose={() => setPicking(false)} onPick={insertImages} />}
+      <div class="write-head"><h1>{t('append')}</h1></div>
+      <BodyEditor value={content} onChange={setContent}
+        actions={<>
+          <button type="button" class="pill-btn black" disabled={busy} onClick={() => save(true)}>{t('bringOnlineAction')}</button>
+          <button type="button" class="pill-btn outline" disabled={busy} onClick={() => save(false)}>{t('save')}</button>
+        </>} />
     </div>
   );
 }

@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'preact/hooks';
+import { goBack } from '../../router.js';
 import { t, lang } from '../../i18n.js';
 import { sb, uid } from '../../sb.js';
 import { currentUrl } from '../../media.js';
@@ -7,6 +8,8 @@ import { restrictionMessage } from '../../restrictions.js';
 import { Field } from '../../components/Field.jsx';
 import { ToggleTile } from '../../components/Toggle.jsx';
 import { CloudPicker } from '../../components/CloudPicker.jsx';
+import { usesPending } from '../../pendingUploads.js';
+import { usePictures } from '../../uploadNotice.js';
 import { Sheet } from '../../components/Sheet.jsx';
 
 // create_publication_page.dart in settings mode: cover, name, introduction,
@@ -55,10 +58,21 @@ export function CreatePublication() {
   const addTag = () => { const v = tag.trim(); if (v && !form.tags.includes(v)) set({ tags: [...form.tags, v] }); setTag(''); };
 
   const insert = async () => {
-    const { error } = await sb.from('posts').insert({
+    const save = () => sb.from('posts').insert({
       id: id.current, author_id: uid(), status: 'delisted', title: form.title.trim(), content: form.content.trim(), cover_image_url: form.cover,
       post_type: 'publication', publication_type: form.type, publication_tags: form.tags, submission_mode: form.submit, management_mode: form.manage,
     }).select('id').single();
+    // A publication is only created with its cover: the page closes and it is
+    // created once the cover is stored.
+    if (usesPending(form.cover)) {
+      usePictures([form.cover], {
+        spot: `publication ${id.current}`, done: t('createSuccess'), failed: error => restrictionMessage(error) || t('operationIncompleteRetry'),
+        save: async () => { const { error } = await save(); if (error && error.code !== '23505') throw error; },
+      });
+      goBack();
+      return;
+    }
+    const { error } = await save();
     // 23505: an earlier tap already created it.
     if (error && error.code !== '23505') { toast(fail(error)); return; }
     toast(t('createSuccess'));
@@ -123,7 +137,7 @@ export function CreatePublication() {
           <button class="pill-btn black" onClick={create}>{t('create')}</button>
         </div>
       </div>
-      {picking && <CloudPicker max={1} onClose={() => setPicking(false)} onPick={urls => { setPicking(false); if (urls[0]) set({ cover: urls[0] }); }} />}
+      {picking && <CloudPicker only="images" max={1} onClose={() => setPicking(false)} onPick={([item]) => { setPicking(false); set({ cover: item.url }); }} />}
       {terms && (
         <Sheet title={t('authorTermsTitle')} onClose={() => setTerms(null)} onConfirm={agree} confirmLabel={t('legalAgree')}>
           <p class="sheet-text">{t('authorTermsRevisedNote')}</p>
@@ -165,14 +179,22 @@ export default function PubSettings({ id }) {
     if (title.length > 60) { toast(t('publicationNameTooLong')); return; }
     if (!form.cover) { toast(t('uploadCoverRatio')); return; }
     setBusy(true);
+    // A cover still uploading follows when it is stored.
+    const later = usesPending(form.cover);
     const { error } = await sb.from('posts').update({
-      title, content, cover_image_url: form.cover, post_type: 'publication', publication_tags: form.tags,
+      title, content, ...(later ? {} : { cover_image_url: form.cover }), post_type: 'publication', publication_tags: form.tags,
       submission_mode: form.submit, management_mode: form.manage, allow_member_folders: form.folders,
     }).eq('id', id).select('id').single();
     setBusy(false);
     if (error) { toast(fail(error)); return; }
+    if (later) {
+      usePictures([form.cover], {
+        spot: `cover ${id}`, done: t('opSuccess'), failed: e => restrictionMessage(e) || t('coverUploadFailed'),
+        save: async () => { const { error: e } = await sb.from('posts').update({ cover_image_url: form.cover }).eq('id', id); if (e) throw e; },
+      });
+    }
     toast(t('opSuccess'));
-    history.back();
+    goBack(`/publication/${id}/manage`);
   };
   const visibility = () => {
     const publish = delisted;
@@ -251,7 +273,7 @@ export default function PubSettings({ id }) {
         <p class="pub-note dark">{t('unpublishExplainer')}</p>
         <p class="pub-note dark">{t('splitExplainer')}</p>
       </div>
-      {picking && <CloudPicker max={1} onClose={() => setPicking(false)} onPick={urls => { setPicking(false); if (urls[0]) set({ cover: urls[0] }); }} />}
+      {picking && <CloudPicker only="images" max={1} onClose={() => setPicking(false)} onPick={([item]) => { setPicking(false); set({ cover: item.url }); }} />}
       {ask && <Sheet title={ask.title} onClose={() => setAsk(null)} onConfirm={() => { const run = ask.run; setAsk(null); run(); }}><p class="sheet-text">{ask.text}</p></Sheet>}
     </div>
   );

@@ -43,7 +43,7 @@ export default function Wallet() {
     const q = hashQuery();
     const result = q.get('topup');
     if (!result) return;
-    history.replaceState(null, '', `${location.pathname}#/wallet`);
+    history.replaceState(history.state, '', `${location.pathname}#/wallet`);
     if (result === 'cancelled') {
       let sessionId = '';
       try { sessionId = sessionStorage.getItem('stripeCheckoutSession') || ''; sessionStorage.removeItem('stripeCheckoutSession'); } catch (_) {}

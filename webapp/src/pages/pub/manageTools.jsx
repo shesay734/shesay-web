@@ -1,6 +1,8 @@
 import { t } from '../../i18n.js';
 import { sb, session } from '../../sb.js';
 import { toast } from '../../ui.js';
+import { restrictionMessage } from '../../restrictions.js';
+import { usePictures } from '../../uploadNotice.js';
 import { Icon } from '../../icons.jsx';
 import { Sheet } from '../../components/Sheet.jsx';
 import { ask, choose, form, sheet } from '../../components/dialogs.jsx';
@@ -25,7 +27,29 @@ async function run(op, onChanged, success) {
 }
 const rpc = async (fn, args) => { const { data, error } = await sb.rpc(fn, args); if (error) throw error; return data; };
 
+// selectableGalleryMediaUrls: one's own pictures that are not in it yet.
+export async function galleryChoices(publicationId) {
+  const { data } = await sb.from('user_media').select('public_url,publication_id').eq('owner_id', session()?.user?.id).eq('kind', 'image');
+  return new Set((data || []).filter(m => m.publication_id !== publicationId).map(m => m.public_url));
+}
+
+// addImagesToGallery: pictures of one's own Cloud Service join the gallery (and
+// the open folder), once they are stored. Answers whether they did.
+export const addToGallery = (publicationId, urls, { folderId = null, done = null } = {}) => usePictures(urls, {
+  spot: `gallery ${crypto.randomUUID()}`, done, failed: error => restrictionMessage(error) || t(error.message === 'none' ? 'selectedImagesUnavailable' : 'opFailed'),
+  save: async () => {
+    const { data, error } = await sb.from('user_media').update({ publication_id: publicationId }).eq('owner_id', session()?.user?.id).in('public_url', [...new Set(urls)]).select('id,public_url');
+    if (error) throw error;
+    if (!data?.length) throw new Error('none');
+    if (!folderId) return;
+    const ids = urls.map(url => data.find(m => m.public_url === url)?.id).filter(Boolean);
+    await rpc('assign_publication_contents_to_subscription_group', { target_publication_id: publicationId, target_group_id: folderId, target_content_kind: 'media', target_content_ids: ids, allow_auto_sort: true });
+  },
+});
+
 // New folder (free; a price comes later with Set price).
+// A forum post dragged onto a folder (null: out of every folder).
+export const moveForumPost = (postId, folderId, onChanged) => run(() => rpc('place_forum_post', { target_post_id: postId, target_folder_id: folderId }), onChanged, folderId ? t('movedIntoGroup') : t('movedOutOfGroup'));
 export async function newFolder(publicationId, parentId, onChanged) {
   let defaults = null;
   try { const rows = await rpc('get_publication_subscription_group_defaults', { target_publication_id: publicationId }); defaults = Array.isArray(rows) ? rows[0] : null; } catch (_) {}

@@ -2,6 +2,21 @@ import { useEffect, useState } from 'preact/hooks';
 import { t } from '../i18n.js';
 import { needsTranslation, translationByDefault, translate } from '../translate.js';
 
+// ui_common.dart AppTranslatedText: a short text (title, introduction) in the
+// reader's language when translations show by default.
+export function useTranslated(text) {
+  const wanted = !!text && translationByDefault() && needsTranslation(text);
+  const [made, setMade] = useState(null);
+  useEffect(() => {
+    setMade(null);
+    if (!wanted) return undefined;
+    let live = true;
+    translate(text).then(v => live && setMade(v), () => {});
+    return () => { live = false; };
+  }, [text, wanted]);
+  return (wanted && made) || text;
+}
+
 // Original / Translation above a text in another language than the reader's;
 // which one shows first follows Language and Translation.
 export function TranslatedBody({ content, title = '', Body, Title, between, onHeadings }) {

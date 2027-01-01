@@ -3,6 +3,9 @@
 // footnotes, highlights, callouts, custom panels, Cloud links.
 import { marked } from 'marked';
 import DOMPurify from 'dompurify';
+import { currentUrl } from './media.js';
+import { readPostQuote } from './editorTools.js';
+import { PLUGIN_RE } from './editorFormat.js';
 import '../../markdown-rules.js';
 import '../../post-pictures.js';
 
@@ -12,7 +15,8 @@ const escapeHtml = value => { const node = document.createElement('div'); node.t
 const isVideoUrl = url => /\.(mp4|m4v|mov|webm)(\?|#|$)/i.test(url);
 const mediaNode = (url, { controls = false, fit = 'cover' } = {}) => {
   const node = document.createElement(isVideoUrl(url) ? 'video' : 'img');
-  node.setAttribute('src', url);
+  const src = currentUrl(url);
+  node.setAttribute('src', src);
   node.className = 'gallery-media';
   node.style.objectFit = fit;
   if (node.tagName === 'VIDEO') {
@@ -23,7 +27,7 @@ const mediaNode = (url, { controls = false, fit = 'cover' } = {}) => {
       // A tile shows the video's first frame (mobile browsers show
       // nothing for preload alone).
       node.muted = true;
-      node.setAttribute('src', `${url}#t=0.1`);
+      node.setAttribute('src', `${src}#t=0.1`);
     }
   } else {
     node.loading = 'lazy';
@@ -82,13 +86,6 @@ function layoutGallery(root) {
     grid.className = `gallery-collage n${shown.length}`;
     shown.forEach((url, i) => grid.appendChild(
       tile(url, open(i), i === shown.length - 1 ? urls.length - shown.length : 0)));
-    // One picture keeps its shape, cropped to the golden ratio at most
-    // (item 219); one video is 16:9.
-    const only = grid.children.length === 1 && grid.querySelector('img');
-    if (only) only.addEventListener('load', () => {
-      const ratio = Math.min(Math.max(only.naturalWidth / Math.max(only.naturalHeight, 1), 0.618), 1 / 0.618);
-      grid.style.setProperty('--ratio', String(ratio));
-    });
     root.appendChild(grid);
     return;
   }
@@ -379,14 +376,15 @@ const renderMarkdownChunk = (chunk, depth = 0) => {
 // post_detail_page.dart _buildPostContent: a quoted article
 // (`<!--postquote:base64url(JSON {id,title,cover})-->`) is a one-line card
 // with its cover and title that opens the quoted post.
-const POST_QUOTE_RE = /<!--postquote:([^>]*)-->/g;
+const CARD_RE = new RegExp(`<!--postquote:([^>]*)-->|${PLUGIN_RE.source}`, 'g');
+const pluginElement = token => {
+  const place = document.createElement('div');
+  place.className = 'plugin';
+  place.dataset.plugin = token;
+  return place;
+};
 const quoteElement = encoded => {
-  let data = {};
-  try {
-    const b64 = encoded.replace(/-/g, '+').replace(/_/g, '/');
-    const bytes = Uint8Array.from(atob(b64 + '='.repeat((4 - (b64.length % 4)) % 4)), c => c.charCodeAt(0));
-    data = JSON.parse(new TextDecoder().decode(bytes)) || {};
-  } catch (_) { data = {}; }
+  const data = readPostQuote(encoded);
   const id = /^[\w-]+$/.test(String(data.id || '')) ? String(data.id) : '';
   const card = document.createElement(id ? 'a' : 'div');
   card.className = 'post-quote';
@@ -443,9 +441,10 @@ const splitAtBlocks = (text, re, block, other) => {
 const bodyHtml = (value, depth = 0) => {
   const normalized = String(value ?? '').replace(/\r\n?/g, '\n');
   const withFootnotes = depth === 0 ? renderFootnotes(normalized) : normalized;
-  if (depth > 0 || !POST_QUOTE_RE.test(withFootnotes)) return styledBody(withFootnotes, depth);
-  POST_QUOTE_RE.lastIndex = 0;
-  return splitAtBlocks(withFootnotes, POST_QUOTE_RE, m => quoteElement(m[1]), text => styledBody(text, depth));
+  if (depth > 0) return styledBody(withFootnotes, depth);
+  // A quoted article or a plugin, whose page is put in its place by the
+  // post's Body.
+  return splitAtBlocks(withFootnotes, CARD_RE, m => (m[1] !== undefined ? quoteElement(m[1]) : pluginElement(m[0])), text => styledBody(text, depth));
 };
 const styledBody = (withFootnotes, depth = 0) => {
   // Split swipe/collage gallery blocks first, mirroring styledImageBody in
@@ -455,8 +454,8 @@ const styledBody = (withFootnotes, depth = 0) => {
   return splitAtBlocks(withFootnotes, galleryRe, m => {
     const urls = [...m[2].matchAll(/!\[[^\]]*\]\(([^)\s]+)\)|<!--video:([^>\s]+)-->/g)]
       .map(x => x[1] || x[2]).filter(url => /^https:\/\//i.test(url));
-    return urls.length >= 2 ? galleryElement({ layout: m[1], urls }) : htmlNodes(renderMarkdownChunk(m[2], depth));
+    return urls.length ? galleryElement({ layout: m[1], urls }) : document.createDocumentFragment();
   }, text => renderMarkdownChunk(text, depth));
 };
 
-export { bodyHtml, layoutGallery, tagHref };
+export { bodyHtml, layoutGallery, tagHref, openGalleryViewer };

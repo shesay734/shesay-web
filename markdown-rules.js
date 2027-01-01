@@ -68,5 +68,5 @@ globalThis.SheSayMarkdown = (() => {
     const width = space ? space.replace(/\t/g, '    ').length : 0;
     return width > 3 ? '\u00a0'.repeat(width) + line.slice(space.length) : line;
   };
-  return { install, plain, indented };
+  return { install, plain, indented, inline: RULES.inline };
 })();

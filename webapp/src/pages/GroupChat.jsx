@@ -2,12 +2,14 @@ import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks';
 import { t } from '../i18n.js';
 import { sb, uid } from '../sb.js';
 import { relativeTime, dateTime } from '../format.js';
-import { loadVerdicts, mediaView, onVerdicts } from '../media.js';
+import { currentUrl, loadVerdicts, mediaView, onVerdicts } from '../media.js';
 import { needsTranslation, translationByDefault, translate } from '../translate.js';
 import { toast } from '../ui.js';
 import { Avatar } from '../components/Avatar.jsx';
 import { RoomAvatar } from '../components/RoomAvatar.jsx';
-import { CloudFilePicker } from '../components/CloudFilePicker.jsx';
+import { CloudPicker } from '../components/CloudPicker.jsx';
+import { mediaMarkdown } from '../editorTools.js';
+import { stored } from '../pendingUploads.js';
 import { choose } from '../components/dialogs.jsx';
 import { Icon } from '../icons.jsx';
 import { openReport } from './Report.jsx';
@@ -50,7 +52,7 @@ function Linkified({ text }) {
 function ChatImage({ url, content }) {
   const [broken, setBroken] = useState(false);
   if (broken) return <span class="chat-text">{content}</span>;
-  return <a class="chat-media" href={url} target="_blank" rel="noopener"><img src={url} alt="" loading="lazy" onError={() => setBroken(true)} /></a>;
+  return <a class="chat-media" href={url} target="_blank" rel="noopener"><img src={currentUrl(url)} alt="" loading="lazy" onError={() => setBroken(true)} /></a>;
 }
 
 // _buildMessageContent: a video, a picture, Cloud links (as chips under
@@ -63,7 +65,7 @@ function Content({ content, failed }) {
   const video = VIDEO_ONLY.exec(c);
   if (video) {
     if (mediaView(video[1]) === 'hidden') return null;
-    return <span class="chat-media-wrap"><video class="chat-media" src={video[1]} controls preload="metadata" playsInline />{mark(video[1])}</span>;
+    return <span class="chat-media-wrap"><video class="chat-media" src={currentUrl(video[1])} controls preload="metadata" playsInline />{mark(video[1])}</span>;
   }
   const image = IMAGE_ONLY.exec(c);
   if (image) {
@@ -386,6 +388,7 @@ export default function GroupChat({ id }) {
     const row = { id: clientId, room_id: id, sender_id: me, content };
     if (quote) { row.quoted_content = quoteText(quote); row.quoted_sender_nickname = (profileOf(quote)?.nickname || '').trim() || t('user'); }
     try {
+      await stored(content);
       const { data, error } = await sb.from('tea_room_messages').insert(row).select();
       pending.current.delete(clientId);
       if (error) {
@@ -431,11 +434,11 @@ export default function GroupChat({ id }) {
     if (restrictionRef.current) { toast(restrictionRef.current); return; }
     setPicking(true);
   }
-  function picked(items) {
+  function picked([item]) {
     setPicking(false);
     setEmojiOpen(false);
-    const content = items && items[0];
-    if (!content || !me) return;
+    if (!me) return;
+    const content = item.markdown || mediaMarkdown(item.url);
     const clientId = optimistic(content, null);
     persist({ clientId, content, quote: null, restore: false, isMedia: true });
   }
@@ -519,7 +522,7 @@ export default function GroupChat({ id }) {
           {draft.trim() && <button type="submit" class="cb-btn" aria-label={t('send')}><Icon name="arrowUp" size={21} color="#bb69fb" /></button>}
         </form>
       </div>
-      {picking && <CloudFilePicker max={1} videoTokens onClose={() => setPicking(false)} onPick={picked} />}
+      {picking && <CloudPicker max={1} onClose={() => setPicking(false)} onPick={picked} />}
     </div>
   );
 }

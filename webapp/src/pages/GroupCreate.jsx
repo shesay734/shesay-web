@@ -6,8 +6,10 @@ import { CloudPicker } from '../components/CloudPicker.jsx';
 import { RoomAvatar } from '../components/RoomAvatar.jsx';
 import { Icon } from '../icons.jsx';
 import { Field } from '../components/Field.jsx';
-import { goBack } from '../groups.js';
+import { goBack } from '../router.js';
 import { restrictionMessage } from '../restrictions.js';
+import { usesPending } from '../pendingUploads.js';
+import { usePictures } from '../uploadNotice.js';
 
 // tea_rooms_page.dart CreateTeaRoomPage: picture, name (15), intro (200) and
 // how people join (directly, or after review), then Create. Item 204: the
@@ -28,12 +30,20 @@ export default function GroupCreate() {
     const n = name.trim();
     if (!n) { toast(t('enterRoomName')); return; }
     setBusy(true);
+    // Still uploading: the group is there at once and gets it afterwards.
+    const later = usesPending(avatar || '');
     try {
-      const room = await sb.from('tea_rooms').insert({ id: roomId.current, name: n, description: intro.trim(), avatar_url: avatar, require_approval: approval, owner_id: uid() });
+      const room = await sb.from('tea_rooms').insert({ id: roomId.current, name: n, description: intro.trim(), avatar_url: later ? null : avatar, require_approval: approval, owner_id: uid() });
       // 23505: created by the previous attempt.
       if (room.error && room.error.code !== '23505') throw room.error;
       const member = await sb.from('tea_room_members').insert({ room_id: roomId.current, user_id: uid(), role: 'owner', status: 'joined' });
       if (member.error && member.error.code !== '23505') throw member.error;
+      if (later) {
+        usePictures([avatar], {
+          spot: `avatar_url ${roomId.current}`, done: t('avatarUpdated'), failed: () => t('uploadFailed'),
+          save: async () => { const { error } = await sb.from('tea_rooms').update({ avatar_url: avatar }).eq('id', roomId.current); if (error) throw error; },
+        });
+      }
       toast(t('createSuccess'));
       goBack();
     } catch (error) {
@@ -58,7 +68,7 @@ export default function GroupCreate() {
         </div>
         <div class="group-create-actions"><button class="pill-btn dark" disabled={busy} onClick={create}>{busy ? <span class="spinner small" /> : t('create')}</button></div>
       </div>
-      {picking && <CloudPicker onClose={() => setPicking(false)} onPick={urls => { setPicking(false); if (urls?.[0]) setAvatar(urls[0]); }} />}
+      {picking && <CloudPicker only="images" max={1} onClose={() => setPicking(false)} onPick={([item]) => { setPicking(false); setAvatar(item.url); }} />}
     </div>
   );
 }

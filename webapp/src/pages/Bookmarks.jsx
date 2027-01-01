@@ -4,6 +4,7 @@ import { sb } from '../sb.js';
 import { PostCard } from '../components/PostCard.jsx';
 import { loadVerdicts } from '../media.js';
 import { listImageUrls } from '../format.js';
+import { readList } from '../translate.js';
 import { toast } from '../ui.js';
 import { FabBar } from '../components/FabBar.jsx';
 import { ask } from '../components/dialogs.jsx';
@@ -17,7 +18,7 @@ export default function Bookmarks() {
   const [managing, setManaging] = useState(false);
   const [picked, setPicked] = useState(new Set());
   const load = () => {
-    sb.rpc('get_bookmarks_bundle').then(({ data, error }) => {
+    readList('get_bookmarks_bundle').then(({ data, error }) => {
       if (error || !data) { setFailed(true); setRows([]); return; }
       const authors = Object.fromEntries((data.authors || []).map(a => [a.id, a]));
       const parents = Object.fromEntries((data.parent_publications || []).map(p => [p.id, p]));

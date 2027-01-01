@@ -8,6 +8,7 @@ import { loadVerdicts, currentUrl, mediaView } from '../media.js';
 import { FabBar } from '../components/FabBar.jsx';
 import { profileAccent } from '../accent.js';
 import { listImageUrls } from '../format.js';
+import { readList } from '../translate.js';
 import { toast } from '../ui.js';
 import { ActionSheet } from '../components/ActionSheet.jsx';
 import { ask } from '../components/dialogs.jsx';
@@ -41,7 +42,7 @@ export default function Profile({ id }) {
     const cur = lists[type] || { rows: [], offset: 0, more: true };
     if (loading.current[type] || (!cur.more && !first)) return;
     loading.current[type] = true;
-    const { data, error } = await sb.rpc('get_author_profile_page', {
+    const { data, error } = await readList('get_author_profile_page', {
       target_author_id: id, p_post_type: type, p_offset: first ? 0 : cur.offset, p_limit: PAGE,
       p_locale: lang, p_include_header: first && !header,
     });

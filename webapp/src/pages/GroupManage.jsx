@@ -5,6 +5,8 @@ import { currentUrl } from '../media.js';
 import { toast } from '../ui.js';
 import { RoomAvatar } from '../components/RoomAvatar.jsx';
 import { CloudPicker } from '../components/CloudPicker.jsx';
+import { usesPending } from '../pendingUploads.js';
+import { usePictures } from '../uploadNotice.js';
 import { Sheet } from '../components/Sheet.jsx';
 import { ask } from '../components/dialogs.jsx';
 import { Icon } from '../icons.jsx';
@@ -34,7 +36,7 @@ export default function GroupManage({ id }) {
   if (!info) return <div class="page-loading"><span class="spinner" /></div>;
   const room = info.room || {};
   const base = `#/group/${encodeURIComponent(id)}`;
-  const patch = values => setInfo(i => ({ ...i, room: { ...i.room, ...values } }));
+  const patch = values => setInfo(i => ({ ...i, room: { ...i.room, ...(typeof values === 'function' ? values(i.room) : values) } }));
 
   const saveText = async () => {
     const { field, value } = edit;
@@ -47,17 +49,18 @@ export default function GroupManage({ id }) {
     patch({ [field]: v });
     toast(t(field === 'name' ? 'nameUpdated' : 'bioUpdated'));
   };
-  const pickImage = async urls => {
-    const field = picking;
+  // Shown at once, saved when it is stored.
+  const pickImage = async ([{ url }]) => {
+    const field = picking, before = room[field];
     setPicking(null);
-    const url = urls && urls[0];
-    if (!url) return;
-    // A new group picture replaces the old one, which is removed from storage.
-    if (field === 'avatar_url' && room.avatar_url) await removeOldMedia(room.avatar_url);
-    const { error } = await sb.from('tea_rooms').update({ [field]: url }).eq('id', id);
-    if (error) { toast(t('uploadFailed')); return; }
     patch({ [field]: url });
-    toast(t(field === 'avatar_url' ? 'avatarUpdated' : 'backgroundUpdated'));
+    const saved = await usePictures([url], {
+      spot: `${field} ${id}`, done: t(field === 'avatar_url' ? 'avatarUpdated' : 'backgroundUpdated'), failed: () => t('uploadFailed'),
+      save: async () => { const { error } = await sb.from('tea_rooms').update({ [field]: url }).eq('id', id); if (error) throw error; },
+    });
+    if (!saved) { patch(now => (now[field] === url ? { [field]: before } : {})); return; }
+    // A new group picture replaces the old one, which is removed from storage.
+    if (field === 'avatar_url' && before && !usesPending(before)) removeOldMedia(before);
   };
   const dissolve = async () => {
     if (dissolving) return;
@@ -101,7 +104,7 @@ export default function GroupManage({ id }) {
             placeholder={t(edit.field === 'name' ? 'roomName' : 'enterRoomIntro')} onInput={e => setEdit({ ...edit, value: e.currentTarget.value })} />
         </Sheet>
       )}
-      {picking && <CloudPicker onClose={() => setPicking(null)} onPick={pickImage} />}
+      {picking && <CloudPicker only="images" max={1} onClose={() => setPicking(null)} onPick={pickImage} />}
     </div>
   );
 }

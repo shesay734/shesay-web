@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'preact/hooks';
+import { goBack } from '../router.js';
 import { t } from '../i18n.js';
 import { sb, uid } from '../sb.js';
 import { put, token } from '../cloud.js';
@@ -83,7 +84,7 @@ export default function Report({ type, id }) {
     // 23505: the person's earlier report on it is still waiting.
     if (error) { toast(t(error.code === '23505' ? 'reportAlreadyPending' : 'reportFailed')); return; }
     toast(t('reportSubmitted'));
-    history.back();
+    goBack();
   };
 
   return (

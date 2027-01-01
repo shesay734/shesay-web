@@ -1,15 +1,15 @@
 import { useState } from 'preact/hooks';
 import { t } from '../../i18n.js';
-import { credits } from '../../ui.js';
 import { Icon } from '../../icons.jsx';
 import { previewText } from '../../format.js';
+import { PriceTag } from '../../components/PostCard.jsx';
 
 // ReaderFolderDirectory / ReaderFolderPreview / ReaderOpenFolderHeader: the
 // folder tree (nested folders indented 16px), report collections also show
 // each folder's three latest titles. Capped at half the window with Expand.
 const label = post => String(post.title || '').trim() || previewText(post.content).replace(/\s+/g, ' ').trim();
 
-export function FolderDirectory({ folders, all, latestOf, timeOf, onOpen, onOpenPost, reportReader }) {
+export function FolderDirectory({ folders, all, latestOf, timeOf, onOpen, isPurchased, reportReader }) {
   const [expanded, setExpanded] = useState(false);
   const entries = [];
   const add = (folder, depth) => { entries.push([folder, depth]); if (depth < 63) all.filter(f => f.parentId === folder.id).forEach(c => add(c, depth + 1)); };
@@ -29,12 +29,12 @@ export function FolderDirectory({ folders, all, latestOf, timeOf, onOpen, onOpen
       {entries.slice(0, visible).map(([folder, depth]) => (
         <div key={folder.id} style={{ paddingLeft: `${16 * depth}px` }}>
           <button class={`folder-bar${reportReader ? ' white' : ''}`} onClick={() => onOpen(folder)}>
-            <Icon name="folder" size={22} color="#000" />
             <span class="folder-name">{folder.name}</span>
-            <Icon name="chevronRight" size={20} color="rgba(0,0,0,.54)" />
+            <PriceTag price={folder.price} white={!reportReader} />
+            <Icon name="arrowForward" size={24} color="#000" />
           </button>
           {latestOf && latestOf(folder).slice(0, 3).map(post => (
-            <a key={post.id} class="folder-post" href={`#/post/${post.id}`} onClick={e => { if (onOpenPost) { e.preventDefault(); onOpenPost(post); } }}>
+            <a key={post.id} class={`folder-post${isPurchased?.(post) ? ' purchased' : ''}`} href={`#/post/${post.id}`}>
               <span class="folder-post-title">{label(post)}</span>
               <span class="folder-post-time">{timeOf(post)}</span>
             </a>
@@ -42,7 +42,7 @@ export function FolderDirectory({ folders, all, latestOf, timeOf, onOpen, onOpen
         </div>
       ))}
       {visible < entries.length && (
-        <button class="folders-expand" onClick={() => setExpanded(true)}><span aria-hidden="true">↓</span>{t('expand')}</button>
+        <button class="folders-expand" onClick={() => setExpanded(true)}><Icon name="arrowDownward" size={20} color="#000" />{t('expand')}</button>
       )}
     </div>
   );
@@ -51,9 +51,9 @@ export function FolderDirectory({ folders, all, latestOf, timeOf, onOpen, onOpen
 export function OpenFolderHeader({ folder, onBack, reportReader }) {
   return (
     <button class={`folder-bar open${reportReader ? ' white' : ''}`} onClick={onBack}>
-      <Icon name="folder" size={22} color="#000" />
+      <Icon name="arrowBack" size={24} color="#000" />
       <span class="folder-name">{folder.name}</span>
-      {folder.price > 0 && <span class="folder-price">{credits(folder.price)}</span>}
+      <PriceTag price={folder.price} white={!reportReader} />
       <span class="folder-info">{t('folderItemsPosts', { count: folder.itemIds.size })}</span>
     </button>
   );

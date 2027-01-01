@@ -43,12 +43,6 @@ export const announcementHasText = a => `${a.title || ''}${a.content || ''}`.tri
 export const shareLink = roomId => `https://shesayllc.com/tea-room.html?id=${encodeURIComponent(roomId)}`;
 export const displayName = room => (room?.name || '').trim() || t('groupFallbackName');
 
-// Pages that the app closes (Navigator.pop) go back the same way.
-export function goBack(fallback = '#/') {
-  if (history.length > 1) history.back();
-  else location.hash = fallback.replace(/^#/, '');
-}
-
 // Item 348: a user banned from group/chat features (or the whole account)
 // cannot create new groups either (_loadGroupFeatureRestrictionMessage).
 export async function groupFeatureRestriction() {

@@ -1,5 +1,6 @@
 import { sb, session } from './sb.js';
 import { lang } from './i18n.js';
+import { readList } from './translate.js';
 
 // The Flow tab's feed, as in the app (feed_grid_view.dart +
 // feed_recommendations.dart): recommended posts first (get_unseen_feed_bundle,
@@ -55,7 +56,7 @@ export function createFeed({ filters = {}, search = null, tag = null } = {}) {
     async next() {
       if (recommendedMore) {
         await upload();
-        const { data, error } = await sb.rpc('get_unseen_feed_bundle', {
+        const { data, error } = await readList('get_unseen_feed_bundle', {
           p_limit: PAGE,
           p_excluded_ids: [...new Set([...candidates, ...read(key), ...seen])],
           p_seed: seed,
@@ -78,9 +79,9 @@ export function createFeed({ filters = {}, search = null, tag = null } = {}) {
       prefetchedAll = null;
       if (!page) {
         // A tag's page: the posts that use it, newest first.
-        const { data, error } = await (tag ? sb.rpc('get_tag_feed_bundle', {
+        const { data, error } = await (tag ? readList('get_tag_feed_bundle', {
           p_tag: tag, p_offset: allOffset, p_limit: PAGE, p_locale: lang,
-        }) : sb.rpc('get_visible_feed_bundle', {
+        }) : readList('get_visible_feed_bundle', {
           p_offset: allOffset, p_limit: PAGE, p_post_types: ['report', 'daily'], p_author_ids: null,
           p_completed_only: !!filters.completed, p_unfinished_only: !!filters.unfinished,
           p_recent_week: !!filters.recentWeek, p_search: search, p_locale: lang,

@@ -50,3 +50,22 @@ export async function translate(text) {
   request.catch(() => memory.delete(key));
   return request;
 }
+
+// translated_read.dart: a post list comes from the server already translated
+// (`__server_translation` on its posts), so nothing shows in the original
+// first. Without "translation by default", or when that fails, it comes as it
+// is. The function runs beside the database.
+//
+// The home, search and tag lists ask for the start of each post only
+// (post_start.dart): a shortened post says `__content_cut` and keeps its later
+// pictures in `__cut_media`; the post page loads the whole text.
+const STARTS = new Set(['get_unseen_feed_bundle', 'get_visible_feed_bundle', 'get_tag_feed_bundle']);
+export async function readList(name, params) {
+  const preview = STARTS.has(name);
+  if (translationByDefault()) {
+    const { data, error } = await sb.functions.invoke('translated-read?forceFunctionRegion=ap-northeast-1', { body: { name, params, locale: lang, ...(preview ? { preview: true } : {}) }, timeout: 8000 });
+    if (!error && data && 'data' in data) return { data: data.data, error: null };
+  }
+  const request = sb.rpc(name, params);
+  return preview ? request.setHeader('x-list-preview', '1') : request;
+}

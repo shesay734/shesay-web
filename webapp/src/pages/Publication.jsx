@@ -30,6 +30,6 @@ export default function Publication({ id, view, chapter }) {
     load().then(m => setReader(() => m.default)).catch(() => setFailed(true));
   }, [type]);
   if (failed) return <p class="empty">{t('loadFailed')}</p>;
-  if (!Reader) return <div class="page-loading"><span class="spinner" /></div>;
+  if (!Reader) return <div class="top-loading" />;
   return <Reader id={id} type={type} view={view} chapter={chapter} />;
 }

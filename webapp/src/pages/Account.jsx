@@ -3,7 +3,10 @@ import { t } from '../i18n.js';
 import { sb, uid } from '../sb.js';
 import { Avatar } from '../components/Avatar.jsx';
 import { Sheet } from '../components/Sheet.jsx';
+import { ColorDot, ColorSheet } from '../components/ColorSheet.jsx';
 import { CloudPicker } from '../components/CloudPicker.jsx';
+import { usePictures } from '../uploadNotice.js';
+import { restrictionMessage } from '../restrictions.js';
 import { reloadMe } from '../components/Sidebars.jsx';
 import { Icon } from '../icons.jsx';
 import { toast } from '../ui.js';
@@ -16,7 +19,7 @@ export default function Account() {
   const [email, setEmail] = useState('');
   const [edit, setEdit] = useState(null); // { field, value }
   const [picking, setPicking] = useState(null); // 'avatar_url' | 'background_image_url'
-  const [color, setColor] = useState(null); // item 358: Profile color sheet text
+  const [color, setColor] = useState(false); // item 358: the Profile color sheet
 
   const load = async () => {
     const [{ data }, priv] = await Promise.all([
@@ -43,27 +46,27 @@ export default function Account() {
     await save({ [edit.field]: value }, edit.field === 'nickname' ? 'nicknameUpdated' : 'bioUpdated');
   };
   const month = new Date().toISOString().slice(0, 7);
-  const pickImage = async urls => {
+  // Shown at once, saved when it is stored.
+  const usePicture = async (field, url, more, okKey) => {
+    const before = p[field];
+    setP(now => ({ ...now, [field]: url }));
+    const saved = await usePictures([url], {
+      spot: field, done: t(okKey), failed: error => restrictionMessage(error) || t('modifyFailed'),
+      save: async () => { const { error } = await sb.from('profiles').update({ [field]: url, ...more }).eq('id', uid()); if (error) throw error; },
+    });
+    if (saved) { load(); reloadMe(); } else setP(now => (now[field] === url ? { ...now, [field]: before } : now));
+  };
+  const pickImage = async ([{ url }]) => {
     const field = picking; setPicking(null);
     if (field === 'avatar_url') {
       const count = p.avatar_change_month === month ? Number(p.avatar_change_count || 0) : 0;
       if (count >= 10) { toast(t('avatarChangeLimit')); return; }
-      await save({ avatar_url: urls[0], avatar_change_count: count + 1, avatar_change_month: month }, 'avatarUpdated');
-    } else await save({ background_image_url: urls[0] }, 'backgroundUpdated');
+      await usePicture('avatar_url', url, { avatar_change_count: count + 1, avatar_change_month: month }, 'avatarUpdated');
+    } else await usePicture('background_image_url', url, {}, 'backgroundUpdated');
   };
   const startAvatar = () => {
     if (p.avatar_change_month === month && Number(p.avatar_change_count || 0) >= 10) { toast(t('avatarChangeLimit')); return; }
     setPicking('avatar_url');
-  };
-  // Item 358 (as in the app): #RRGGBB tints the profile background's
-  // gradient; empty goes back to the colour read from the picture.
-  const colorValue = c => { const v = (c || '').trim().replace(/^#/, ''); return /^[0-9a-fA-F]{6}$/.test(v) ? `#${v.toUpperCase()}` : null; };
-  const colorOk = color !== null && (color.trim() === '' || colorValue(color) !== null);
-  const saveColor = async () => {
-    if (!colorOk) return;
-    const value = color.trim() === '' ? null : colorValue(color);
-    setColor(null);
-    await save({ profile_color: value }, 'profileColorUpdated');
   };
   const signOut = async () => { await sb.auth.signOut({ scope: 'local' }); };
   // l10n: nicknameLengthHint bioHint editNickname editProfileBio
@@ -82,9 +85,9 @@ export default function Account() {
         </button>
       </div>
       <button class="settings-row" onClick={() => setPicking('background_image_url')}><span>{t('profileBackground')}</span><Icon name="chevronRight" size={20} color="#9e9e9e" /></button>
-      <button class="settings-row" onClick={() => setColor(p.profile_color || '')}>
+      <button class="settings-row" onClick={() => setColor(true)}>
         <span>{t('profileColor')}</span>
-        <span class="row-end">{colorValue(p.profile_color) && <span class="color-dot" style={{ background: colorValue(p.profile_color) }} />}<Icon name="chevronRight" size={20} color="#9e9e9e" /></span>
+        <span class="row-end"><ColorDot value={p.profile_color} /><Icon name="chevronRight" size={20} color="#9e9e9e" /></span>
       </button>
       <div class="settings-row" ><span>{t('email')}</span><span class="muted">{email}</span></div>
       <a class="settings-row" href="#/account/email"><span>{t('changeEmail')}</span><Icon name="chevronRight" size={20} color="#9e9e9e" /></a>
@@ -99,16 +102,8 @@ export default function Account() {
             placeholder={t(edit.field === 'nickname' ? 'nicknameLengthHint' : 'bioHint')} onInput={e => setEdit({ ...edit, value: e.currentTarget.value })} />
         </Sheet>
       )}
-      {color !== null && (
-        <Sheet title={t('profileColor')} onClose={() => setColor(null)} onConfirm={saveColor} black confirmDisabled={!colorOk}>
-          <div class="underline-with-end">
-            <input class="underline-input" autoFocus maxLength={7} value={color} placeholder="#RRGGBB"
-              onInput={e => { const v = e.currentTarget.value.replace(/[^#0-9a-fA-F]/g, ''); e.currentTarget.value = v; setColor(v); }} />
-            <span class="color-dot" style={{ background: colorValue(color) || 'transparent' }} />
-          </div>
-        </Sheet>
-      )}
-      {picking && <CloudPicker onClose={() => setPicking(null)} onPick={pickImage} />}
+      {color && <ColorSheet title={t('profileColor')} current={p.profile_color} onClose={() => setColor(false)} onSave={value => save({ profile_color: value }, 'profileColorUpdated')} />}
+      {picking && <CloudPicker only="images" max={1} onClose={() => setPicking(null)} onPick={pickImage} />}
     </div>
   );
 }

@@ -57,6 +57,16 @@ export const path = () => (location.hash.replace(/^#/, '') || '/').split('?')[0]
 export const hashQuery = () => new URLSearchParams((location.hash.split('?')[1]) || '');
 export const go = to => { location.hash = to; };
 
+// Each entry of the history remembers how many pages of this site come before
+// it, so closing a page never leaves the site (which would stop its uploads).
+let depth = history.state?.depth ?? 0;
+const mark = () => { history.replaceState({ ...history.state, depth }, ''); };
+if (history.state?.depth === undefined) mark();
+addEventListener('hashchange', () => {
+  if (history.state?.depth === undefined) { depth += 1; mark(); } else depth = history.state.depth;
+});
+export const goBack = (otherwise = '/') => { if (depth > 0) history.back(); else location.replace(`#${otherwise}`); };
+
 export function useRoute() {
   // The whole address: what follows the ? can change on its own.
   const [address, setAddress] = useState(location.hash);
