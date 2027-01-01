@@ -28,7 +28,7 @@
 .post-body a { color: #bb69fb; font-weight: 700; text-decoration: none; overflow-wrap: anywhere; }
 /* A `---` rule takes one body line with a 1px line in the middle, across the screen. */
 .share-post { overflow-x: clip; }
-.post-body hr { height: 1px; margin: calc((1.95em - 1px) / 2) calc(50% - 50vw); border: 0; background: #f0f2f5; }
+.post-body hr { height: 1px; margin: calc((1.95em - 1px) / 2) -13px; border: 0; background: #f0f2f5; }
 .post-body blockquote hr, .post-body .md-callout hr, .post-body .md-custom hr { margin-inline: 0; }
 .post-body blockquote { margin: 0; padding-left: 12px; border-left: 3px solid #f0f2f5; color: #555555; }
 .post-body .md-custom { margin: 6px 0; padding: 12px; border-radius: 8px; background: #f6f6f8; }

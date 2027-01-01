@@ -152,7 +152,8 @@ test('a pending password request consumes its token before another action can re
   assert.equal(s.calls[0].options.captchaToken, 'fresh-token');
   s.settle();
   await first;
-  assert.deepEqual(s.resets, ['widget']);
+  // Signing in leaves the page: no second check appears before that.
+  assert.deepEqual(s.resets, []);
 });
 
 test('script load failure reports a recoverable error without submitting credentials', () => {

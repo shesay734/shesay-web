@@ -28,7 +28,7 @@ test('share.css preserves leading spaces in post text blocks and styles Markdown
   assert.match(shareCss, /\.share-page\s+\.shared-post\s+\.body\s+pre\s*\{/);
   assert.match(shareCss, /\.share-page\s+\.shared-post\s+\.body\s+table\s*\{/);
   assert.match(shareCss, /\.share-page\s+\.shared-post\s+\.body\s+mark\.md-mark\s*\{/);
-  assert.match(shareCss, /\.share-page\s+\.shared-post\s+\.body\s+span\.md-hashtag\s*\{[^}]*#bb69fb/);
+  assert.match(shareCss, /\.share-page\s+\.shared-post\s+\.body\s+a\.md-hashtag\s*\{[^}]*#bb69fb/);
 });
 
 test('post.html cache-busts updated stylesheets and marks body containers data-no-translate', () => {
@@ -50,7 +50,7 @@ test('post.html marked pipeline preserves leading spaces, bold, footnotes, and t
   vm.runInNewContext(markedSrc, sb);
 
   const fnStart = script.indexOf('const SUPERSCRIPTS =');
-  const fnEnd = script.indexOf('const HIGHLIGHT_CLASSES =');
+  const fnEnd = script.indexOf('\n    };', script.indexOf('const renderFootnotes =')) + 7;
   assert.ok(fnStart >= 0 && fnEnd > fnStart);
   vm.runInNewContext(script.slice(fnStart, fnEnd) + '; globalThis.renderFootnotes = renderFootnotes;', sb);
 

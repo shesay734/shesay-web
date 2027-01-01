@@ -58,7 +58,7 @@ async function loadDrafts() {
   const pubIds = [...new Set(all.filter(d => d._type !== 'publication' && d.publication_id).map(d => String(d.publication_id)))].filter(id => !pubs.has(id));
   const pubTitles = new Map([...pubs.values()].map(p => [String(p.id), p.title || '']));
   if (pubIds.length) {
-    const { data: rows } = await sb.from('publications').select('id,title').in('id', pubIds);
+    const { data: rows } = await sb.from('posts').select('id,title').in('id', pubIds);
     for (const r of rows || []) pubTitles.set(String(r.id), r.title || '');
   }
   for (const d of all) {

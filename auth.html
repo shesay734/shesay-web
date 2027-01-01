@@ -251,6 +251,8 @@
         nextMode === 'register' ? '#register' : nextMode === 'otp' ? '#code' : nextMode === 'recover' ? '#recover' : '#login',
       );
       render();
+      // A check used up by a code request does not count for a password.
+      if (mode === 'login' && tokenSpent) resetCaptcha();
     }
     async function setProfile() {
       const nickname = $('nickname').value.trim();

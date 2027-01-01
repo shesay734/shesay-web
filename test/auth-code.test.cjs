@@ -3,7 +3,7 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const vm = require('node:vm');
 const html = fs.readFileSync(require('node:path').join(__dirname, '../auth.html'), 'utf8');
-for (const [next, expected] of [['/post.html?id=post', '/post.html?id=post'], ['/help-feedback.html', '/help-feedback.html'], ['//example.com', 'wallet.html'], ['/\\example.com', 'wallet.html']]) test(`password/code login preserves safe return path: ${next}`, async () => {
+for (const [next, expected] of [['/post.html?id=post', '/post.html?id=post'], ['/help-feedback.html', '/help-feedback.html'], ['//example.com', '/web/'], ['/\\example.com', '/web/']]) test(`password/code login preserves safe return path: ${next}`, async () => {
   const elements = new Map();
   for (const [, id] of html.matchAll(/id="([^"]+)"/g)) {
     const classes = new Set();
@@ -19,10 +19,13 @@ for (const [next, expected] of [['/post.html?id=post', '/post.html?id=post'], ['
     document: {documentElement: {lang: 'en'}, querySelectorAll: () => [], getElementById: id => elements.get(id)},
     window: {}, URLSearchParams, setTimeout() {}, history: {replaceState() {}},
     location: {search: '?next=' + encodeURIComponent(next), hash: '', replace(v) { destination = v; }},
+    console: {warn() {}},
+    SheSayLegal: {locale: () => 'en', index: async () => ({documents: new Proxy({}, {get: () => ({current: '1.0.0'})})})},
     SheSay: {
       client: {auth: {getSession: async () => ({data: {session: null}}), 
-        async verifyOtp(args) { calls.push(['verify', args]); return {}; },
-      }},
+        async verifyOtp(args) { calls.push(['verify', args]); return {data: {user: {id: 'reader'}}}; },
+      }, from: () => ({select: () => ({eq: () => ({maybeSingle: async () => ({data: {id: 'reader'}})})})}),
+      rpc: async () => ({data: {id: 'selection'}})},
       async sendCode(args) { calls.push(['send', args]); return {ok: true}; },
       humanPass: () => null,
     },
