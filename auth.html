@@ -6,14 +6,14 @@
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <meta name="theme-color" content="#111111">
   <title>Log in or sign up · SheSay</title>
-  <link rel="stylesheet" href="site.css?v=20261218d">
+  <link rel="stylesheet" href="site.css?v=20270101a">
 </head>
 <body>
   <main class="auth-stage">
     <section class="paper auth-card">
       <div class="brand">SHE SAY / ACCOUNT</div>
       <h1 id="title">Welcome back</h1>
-      <p id="subtitle" class="auth-subtitle">Log in to view your USD wallet balance on the web.</p>
+      <p id="subtitle" class="auth-subtitle"></p>
 
       <div class="tabs" role="tablist" aria-label="Account actions">
         <button id="loginTab" type="button" class="active" role="tab">Log in</button>
@@ -220,7 +220,7 @@
         ? 'Enter your email, then the code we send you and a new password.'
         : codeLogin
         ? 'Use a verification code sent to your email.'
-        : (returnTo.includes('help-feedback.html') ? 'Log in to chat with SheSay support.' : 'Log in to view your USD wallet balance on the web.');
+        : (returnTo.includes('help-feedback.html') ? 'Log in to chat with SheSay support.' : '');
       $('nicknameField').classList.toggle('hidden', !registering);
       $('googleLogin').classList.toggle('hidden', registering || recovering);
       $('passwordField').classList.toggle('hidden', codeLogin || recovering);
